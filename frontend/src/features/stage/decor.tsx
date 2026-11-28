@@ -950,13 +950,16 @@ const PIECES: Record<DecorId, (p: At) => React.ReactNode> = {
 };
 
 // 알 수 없는 id는 건너뛴다. 장면 JSON에 오타가 있어도 무대가 깨지지 않게 한다
+// 소품이 놓일 자리. 장면이 높이·깊이를 적지 않으면 소품마다 정한 기본값을 쓴다
+export const decorAt = (d: Decor) => ({ x: d.x, y: d.y ?? DEFAULTS[d.id].y, z: d.z ?? DEFAULTS[d.id].z });
+
 export function DecorPieces({ items }: { items: Decor[] }) {
   return (
     <>
       {items.map((d, i) => {
         const Piece = PIECES[d.id];
         if (!Piece) return null;
-        const at = { x: d.x, y: d.y ?? DEFAULTS[d.id].y, z: d.z ?? DEFAULTS[d.id].z };
+        const at = decorAt(d);
         return <Piece key={`${d.id}-${i}`} {...at} />;
       })}
     </>

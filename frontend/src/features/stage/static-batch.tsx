@@ -49,7 +49,7 @@ function concat(parts: { geo: THREE.BufferGeometry; color: THREE.Color }[]) {
 
 // root 아래 보이는 정지 도형을 그리는 방식별로 합친 메시와, 합쳐서 숨겨도 되는 원래 메시를 돌려준다.
 // 위치는 root 기준으로 정점에 미리 반영하고 재질 색은 정점 색으로 옮긴다. 반투명·텍스처·뒤집힌 도형은 원래대로 둔다
-export function mergeStatic(root: THREE.Object3D) {
+export function mergeStatic(root: THREE.Object3D, tone?: (hex: string) => string) {
   root.updateWorldMatrix(true, true);
   const toRoot = root.matrixWorld.clone().invert();
   // 트리 순서는 React가 재질을 만든 순서이자 three가 따로 그릴 때의 순서라, 그대로 이어 붙이면 같은 깊이에서 겹친 면의 앞뒤가 원래와 같다
@@ -66,7 +66,7 @@ export function mergeStatic(root: THREE.Object3D) {
     const key = drawKey(o, o.material);
     let bin = bins.get(key);
     if (!bin) bins.set(key, (bin = { material: o.material, order: o.renderOrder, parts: [] }));
-    bin.parts.push({ geo: o.geometry.clone().applyMatrix4(local), color: o.material.color });
+    bin.parts.push({ geo: o.geometry.clone().applyMatrix4(local), color: tone ? new THREE.Color(tone(`#${o.material.color.getHexString()}`)) : o.material.color });
     sources.push(o);
   }
   const meshes = [...bins.values()].map(({ material, order, parts }) => {
@@ -80,10 +80,33 @@ export function mergeStatic(root: THREE.Object3D) {
   return { meshes, sources };
 }
 
+// 합친 도형들의 모서리(면이 30도 넘게 꺾이는 곳)를 선 하나로 모은다. 도트 인물의 외곽선과 결을 맞추려고 쓴다.
+// 무대가 저해상도로 그려져서 선은 무대 한 칸 굵기로 나온다
+function mergeEdges(root: THREE.Object3D, sources: THREE.Mesh[], color: string) {
+  const toRoot = root.matrixWorld.clone().invert();
+  const chunks: Float32Array[] = [];
+  for (const o of sources) {
+    const edges = new THREE.EdgesGeometry(o.geometry, 30);
+    edges.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, o.matrixWorld));
+    chunks.push(edges.getAttribute("position").array as Float32Array);
+    edges.dispose();
+  }
+  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(all, 3));
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color }));
+}
+
 // 움직이지 않는 벽 앞 가구·소품을 그리는 방식별로 몇 개의 메시로 합쳐 그린다.
 // 거실 기준 한 프레임의 그리기 호출이 48회에서 3회로 준다. 화면은 원래와 픽셀 단위로 같다.
 // 안에 넣는 요소는 상태·프레임 갱신·누르기 처리가 없어야 한다. children이 바뀌면 다시 합친다
-export function StaticBatch({ children }: { children: React.ReactNode }) {
+// outline을 주면 합친 도형의 모서리에 그 색 선을 긋고, tone을 주면 합친 도형의 색을 그 함수로 바꾼다(도트 인물을 켰을 때)
+export function StaticBatch({ children, outline, tone }: { children: React.ReactNode; outline?: string; tone?: (hex: string) => string }) {
   const source = useRef<THREE.Group>(null);
   const target = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
@@ -91,19 +114,26 @@ export function StaticBatch({ children }: { children: React.ReactNode }) {
     const root = source.current;
     const out = target.current;
     if (!root || !out) return;
-    const { meshes, sources } = mergeStatic(root);
+    const { meshes, sources } = mergeStatic(root, tone);
     for (const s of sources) s.visible = false;
     if (meshes.length) out.add(...meshes);
+    const lines = outline && sources.length ? mergeEdges(root, sources, outline) : null;
+    if (lines) out.add(lines);
     invalidate();
     return () => {
       for (const s of sources) s.visible = true;
+      if (lines) {
+        out.remove(lines);
+        lines.geometry.dispose();
+        (lines.material as THREE.Material).dispose();
+      }
       for (const m of meshes) {
         out.remove(m);
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
       }
     };
-  }, [children, invalidate]);
+  }, [children, invalidate, outline, tone]);
   return (
     <>
       <group ref={source}>{children}</group>

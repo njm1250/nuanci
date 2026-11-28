@@ -29,3 +29,11 @@ export function shade(hex: string, amount: number): string {
   const mixed = [n >> 16, (n >> 8) & 255, n & 255].map((c, i) => Math.round(c + (to[i] - c) * k));
   return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
+
+// 도트 인물과 함께 쓸 때 세트 색을 인물 팔레트 쪽으로 데운다. 사진의 화이트밸런스처럼 빨강을 조금 올리고 파랑을 내려서,
+// 회색은 따뜻한 회색이 되고 원래 색상은 그대로 남는다(색상환을 돌리면 차가운 회색이 청록으로 갔다)
+export function warmTone(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const rgb = [(n >> 16) * 1.05 + 3, ((n >> 8) & 255) * 1.0, (n & 255) * 0.9];
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+}
