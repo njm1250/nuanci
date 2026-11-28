@@ -16,6 +16,9 @@ sealed interface Rule {
 
 	// 깜짝 상자에서만 나온다
 	data object Box : Rule
+
+	// 더 이상 주지 않는 보상. 이미 받은 사람에게만 보이고 계속 쓸 수 있다
+	data object Retired : Rule
 }
 
 // wear는 주인공이 쓰는 아이템(장면에도 나온다), room은 아지트에 놓는 물건.
@@ -31,18 +34,18 @@ object RewardCatalog {
 	// 나머지 방 물건은 깜짝 상자에서 나온다
 	val ITEMS = listOf(
 		wear("cap", "모자", "head", Rule.Milestone(1), "red", "blue", "yellow"),
-		wear("hair-1", "단발머리·덮은 머리", "hair", Rule.Milestone(3), "pink", "black", "yellow"),
+		room("rug", "러그", Rule.Milestone(3)),
 		room("plant", "화분", Rule.Milestone(5)),
-		wear("hair-2", "양갈래 머리·가르마 머리", "hair", Rule.Milestone(7), "yellow", "pink", "blue"),
+		room("lamp", "스탠드", Rule.Milestone(7)),
 		wear("glasses", "동그란 안경", "face", Rule.Milestone(10), "yellow", "red", "black"),
 		wear("headphones", "헤드폰", "head", Rule.Milestone(15), "blue", "red", "yellow"),
-		wear("hair-3", "리본 긴 머리·뽀글 파마", "hair", Rule.Milestone(18), "yellow", "black", "red"),
+		room("clock", "벽시계", Rule.Milestone(18)),
 		room("poster", "포스터", Rule.Milestone(20)),
-		wear("hair-4", "만두 머리·삐죽 머리", "hair", Rule.Milestone(25), "blue", "pink", "black"),
+		room("guitar", "기타", Rule.Milestone(25)),
 		wear("scarf", "목도리", "neck", Rule.Milestone(30), "red", "green", "yellow"),
-		wear("hair-5", "옆으로 묶은 머리·울프컷", "hair", Rule.Milestone(35), "black", "red", "green"),
+		room("beanbag", "빈백", Rule.Milestone(35)),
 		wear("cat-ears", "고양이 귀", "head", Rule.Milestone(40), "black", "pink", "yellow"),
-		wear("hair-6", "웨이브 머리·올림 머리", "hair", Rule.Milestone(45), "red", "pink", "yellow"),
+		room("lights", "꼬마전구", Rule.Milestone(45)),
 		wear("crown", "왕관", "head", Rule.Milestone(50)),
 		wear("sunglasses", "선글라스", "face", Rule.Milestone(60)),
 		wear("bowtie", "나비넥타이", "neck", Rule.Milestone(70), "red", "yellow", "pink"),
@@ -54,13 +57,7 @@ object RewardCatalog {
 		wear("badge", "사원증", "neck", Rule.Bundle("회사", listOf("file-request", "did-you-eat", "pop-quiz-panic", "ten-minutes-before-meeting", "boss-treats-dinner"))),
 		room("mirrorball", "미러볼", Rule.Bundle("노래방", listOf("karaoke-breakup", "friday-karaoke"))),
 		room("frame", "사진 액자", Rule.Share),
-		room("rug", "러그", Rule.Box),
-		room("lamp", "스탠드", Rule.Box),
 		room("trophy", "트로피", Rule.Box),
-		room("clock", "벽시계", Rule.Box),
-		room("guitar", "기타", Rule.Box),
-		room("lights", "꼬마전구", Rule.Box),
-		room("beanbag", "빈백", Rule.Box),
 		room("cake", "케이크", Rule.Box),
 		room("mic", "마이크", Rule.Box),
 		room("gamepad", "게임패드", Rule.Box),
@@ -69,6 +66,13 @@ object RewardCatalog {
 		room("vase", "꽃병", Rule.Box),
 		room("mirror", "거울", Rule.Box),
 		room("coffee", "커피잔", Rule.Box),
+		// 머리 모양은 주인공 전체를 다시 그려야 해서 손그림 도트 인물로 옮기며 더 주지 않는다. 받은 사람은 계속 쓴다
+		wear("hair-1", "단발머리·덮은 머리", "hair", Rule.Retired, "pink", "black", "yellow"),
+		wear("hair-2", "양갈래 머리·가르마 머리", "hair", Rule.Retired, "yellow", "pink", "blue"),
+		wear("hair-3", "리본 긴 머리·뽀글 파마", "hair", Rule.Retired, "yellow", "black", "red"),
+		wear("hair-4", "만두 머리·삐죽 머리", "hair", Rule.Retired, "blue", "pink", "black"),
+		wear("hair-5", "옆으로 묶은 머리·울프컷", "hair", Rule.Retired, "black", "red", "green"),
+		wear("hair-6", "웨이브 머리·올림 머리", "hair", Rule.Retired, "red", "pink", "yellow"),
 	)
 
 	// 깜짝 상자가 열리는 장면 수. 상자에서는 아직 없는 물건만 나와서 꽝이 없다

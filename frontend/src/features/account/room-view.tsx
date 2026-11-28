@@ -46,7 +46,7 @@ function lockOrder(item: RewardItem) {
   if (!lock) return 900;
   if (lock.type === "milestone") return lock.remaining;
   if (lock.type === "bundle") return 100 + lock.remaining;
-  return { scene: 300, share: 400, box: 500 }[lock.type];
+  return { scene: 300, share: 400, box: 500, retired: 600 }[lock.type];
 }
 
 function Check({ size = 14 }: { size?: number }) {

@@ -21,8 +21,8 @@ class ProgressionSettingsStore(private val jdbc: JdbcClient, private val mapper:
 		.query { rs, _ -> ProgressionSettings(rs.getInt("version"), rs.getTimestamp("updated_at").toInstant(), withNewItems(mapper.readValue(rs.getString("rules"), ProgressionRules::class.java))) }
 		.optional().orElse(ProgressionSettings(0, null, DEFAULTS))
 
-	// 저장해 둔 뒤에 새로 생긴 장면 수 보상은 기본 기준을 쓴다
-	private fun withNewItems(rules: ProgressionRules) = rules.copy(milestones = DEFAULTS.milestones + rules.milestones)
+	// 저장해 둔 뒤에 새로 생긴 장면 수 보상은 기본 기준을 쓰고, 더 이상 장면 수로 주지 않는 보상의 기준은 버린다
+	private fun withNewItems(rules: ProgressionRules) = rules.copy(milestones = DEFAULTS.milestones + rules.milestones.filterKeys { it in DEFAULTS.milestones })
 
 	// 다른 관리 화면에서 먼저 저장한 내용을 덮어쓰지 않도록 버전을 확인한다.
 	@Transactional
