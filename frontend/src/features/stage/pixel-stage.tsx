@@ -9,7 +9,7 @@ import { CAST, HEROES } from "./cast";
 import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
-import { sprite, SpriteDecor, SpriteFigure, SpritePlate, usePlate, useSpritesOn } from "./sprite-figure";
+import { sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
 import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
@@ -49,12 +49,21 @@ function Snapshot({ onSnapshot }: { onSnapshot: (url: string) => void }) {
   useEffect(() => {
     callback.current = onSnapshot;
   });
+  // 도트 그림(배경·인물 시트)을 다 받고 화면에 한 번 그려진 뒤에 찍는다. 받는 동안 찍으면 3D 대체 그림이 썸네일로 남는다.
+  // 받을 것이 없으면 250ms 뒤, 오래 걸려도 6초 뒤에는 찍는다
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      gl.render(scene, camera);
-      callback.current(gl.domElement.toDataURL("image/png"));
-    }, 250);
-    return () => clearTimeout(t);
+    const start = performance.now();
+    let idle = 0;
+    const t = window.setInterval(() => {
+      const waited = performance.now() - start;
+      idle = spriteLoadsPending() === 0 ? idle + 1 : 0;
+      if ((waited >= 250 && idle >= 3) || waited > 6000) {
+        window.clearInterval(t);
+        gl.render(scene, camera);
+        callback.current(gl.domElement.toDataURL("image/png"));
+      }
+    }, 100);
+    return () => window.clearInterval(t);
   }, [gl, scene, camera]);
   return null;
 }

@@ -43,6 +43,18 @@ type WearMeta = {
 const SPRITE_VERSION = "20261130";
 export const sprite = (path: string) => `${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/${path}?v=${SPRITE_VERSION}`;
 
+// 아직 받는 중인 도트 그림 수. 장면 목록 썸네일은 이 수가 0이 된 뒤에 찍는다(CDN에서 받는 동안 찍으면 3D 대체 그림이 찍혀 기기에 남았다)
+let pending = 0;
+export const spriteLoadsPending = () => pending;
+function track<T>(p: Promise<T>): Promise<T> {
+  pending++;
+  return p.finally(() => {
+    pending--;
+  });
+}
+const loadTex = (url: string) => track(new THREE.TextureLoader().loadAsync(url));
+const trackedFetch = (url: string) => track(fetch(url));
+
 const KEY = "nuanci.sprites";
 const subscribe = (on: () => void) => {
   window.addEventListener("storage", on);
@@ -70,11 +82,11 @@ function loadSprite(name: string) {
   let p = cache.get(name);
   if (!p) {
     p = Promise.all([
-      fetch(sprite(`${name}.json`)).then((r) => {
+      trackedFetch(sprite(`${name}.json`)).then((r) => {
         if (!r.ok) throw new Error(name);
         return r.json() as Promise<SpriteMeta>;
       }),
-      new THREE.TextureLoader().loadAsync(sprite(`${name}.png`)),
+      loadTex(sprite(`${name}.png`)),
     ]).then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
       texture.minFilter = THREE.NearestFilter;
@@ -92,11 +104,11 @@ type PropsMeta = { width: number; height: number; props: Partial<Record<PropId, 
 let propsSheet: Promise<{ meta: PropsMeta; texture: THREE.Texture } | null> | null = null;
 function loadProps() {
   propsSheet ??= Promise.all([
-    fetch(sprite("props.json")).then((r) => {
+    trackedFetch(sprite("props.json")).then((r) => {
       if (!r.ok) throw new Error("props");
       return r.json() as Promise<PropsMeta>;
     }),
-    new THREE.TextureLoader().loadAsync(sprite("props.png")),
+    loadTex(sprite("props.png")),
   ])
     .then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
@@ -112,11 +124,11 @@ function loadProps() {
 let wearSheet: Promise<{ meta: WearMeta; texture: THREE.Texture } | null> | null = null;
 function loadWear() {
   wearSheet ??= Promise.all([
-    fetch(sprite("wear.json")).then((r) => {
+    trackedFetch(sprite("wear.json")).then((r) => {
       if (!r.ok) throw new Error("wear");
       return r.json() as Promise<WearMeta>;
     }),
-    new THREE.TextureLoader().loadAsync(sprite("wear.png")),
+    loadTex(sprite("wear.png")),
   ])
     .then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
@@ -496,7 +508,7 @@ export function SpriteDecor({ src, x, y, z, platePpu, tint: tintRgb }: { src: st
   useEffect(() => {
     let alive = true;
     let t: THREE.Texture | null = null;
-    new THREE.TextureLoader().loadAsync(src).then((loaded) => {
+    loadTex(src).then((loaded) => {
       if (!alive) return;
       loaded.magFilter = THREE.NearestFilter;
       loaded.minFilter = THREE.NearestFilter;
@@ -580,7 +592,7 @@ export function useTint(tint?: [number, number, number]) {
 
 const plates = new Map<string, Promise<Plate | null>>();
 const loadTexture = (url: string) =>
-  new THREE.TextureLoader().loadAsync(url).then((texture) => {
+  loadTex(url).then((texture) => {
     texture.magFilter = THREE.NearestFilter;
     texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
@@ -590,7 +602,7 @@ const loadTexture = (url: string) =>
 function loadPlate(name: string) {
   let p = plates.get(name);
   if (!p) {
-    p = fetch(sprite(`bg/${name}.json`))
+    p = trackedFetch(sprite(`bg/${name}.json`))
       .then((r) => {
         if (!r.ok) throw new Error(name);
         return r.json() as Promise<PlateMeta>;
