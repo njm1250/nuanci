@@ -29,10 +29,12 @@ export const SCENES_TAG = "scenes";
 // 목차 한 줄. 목록 화면은 장면 본문 없이 이것만으로 그린다
 export type CatalogEntry = SceneSummary & { relation: string; place: string; category?: SceneCategory; stage?: StageSpec; partnerLine?: string; createdAt?: string; hash: string };
 
-// 지금 목차의 해시만 짧게 확인한다. 만료는 길게 둬서, 백엔드가 응답하지 않으면 마지막으로 받은 목차를 계속 쓴다
+// 지금 목차의 해시만 짧게 확인한다. 만료는 길게 둬서, 백엔드가 응답하지 않으면 마지막으로 받은 목차를 계속 쓴다.
+// stale은 5분 이상이어야 페이지의 미리 그린 껍데기(App Shell)에 들어가 이동이 바로 된다. 1분이면 홈 등이 "Suspense 밖 데이터"로 막혔다.
+// 서버는 30초마다 다시 확인하고, 장면을 발행하면 SCENES_TAG로 바로 비우므로 열려 있던 탭만 최대 5분 늦게 본다
 async function currentManifest(): Promise<string> {
   "use cache";
-  cacheLife({ stale: 60, revalidate: 30, expire: 60 * 60 * 24 * 30 });
+  cacheLife({ stale: 300, revalidate: 30, expire: 60 * 60 * 24 * 30 });
   cacheTag(SCENES_TAG);
   const res = await fetchContent("current");
   if (!res.ok) throw new Error(`장면 목차를 확인하지 못했어요 (${res.status})`);
