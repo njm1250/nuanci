@@ -22,7 +22,7 @@ export type Owned = {
   grantedAt: string;
 };
 
-export type Lock = { type: "milestone"; remaining: number } | { type: "bundle"; remaining: number; group: string } | { type: "scene" | "share" | "box" };
+export type Lock = { type: "milestone"; remaining: number } | { type: "bundle"; remaining: number; group: string } | { type: "scene" | "share" | "box" | "retired" };
 
 // wear는 주인공이 쓰는 아이템(장면에도 그대로 나온다), room은 아지트에 놓이는 물건이다. id는 무대의 wear·flags로 그대로 쓴다.
 // 쓰는 아이템은 slot(머리·얼굴·목)마다 하나씩 함께 쓴다. 아직 못 얻은 아이템은 이름이 비어 있다
@@ -174,6 +174,8 @@ export function lockHint(lock: Lock) {
       return "친구가 보낸 장면을 풀면";
     case "box":
       return "깜짝 상자";
+    case "retired":
+      return "지금은 얻을 수 없음";
   }
 }
 

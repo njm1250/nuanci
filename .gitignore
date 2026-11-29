@@ -39,3 +39,6 @@ scripts/eval/
 # Claude Code 개인 설정과 작업 폴더
 .claude/settings.local.json
 .claude/worktrees/
+
+# 무대 도트 캐릭터 시트(제작 자산). 저장소에 올리지 않는다
+frontend/public/sprites/

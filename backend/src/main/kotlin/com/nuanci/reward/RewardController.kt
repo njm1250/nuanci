@@ -99,7 +99,8 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 		val grants = rewards.grants(owner.id).associateBy { it.rewardId }
 		val cleared = rewards.cleared(owner.id, owner.member)
 		val count = cleared.size
-		val items = RewardCatalog.configured(rules.milestones).map { def ->
+		// 더 주지 않는 보상은 이미 받은 사람에게만 보여 준다
+		val items = RewardCatalog.configured(rules.milestones).filter { it.rule != Rule.Retired || it.id in grants }.map { def ->
 			val grant = grants[def.id]
 			val rule = def.rule
 			ItemView(
@@ -117,6 +118,7 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 		is Rule.Bundle -> LockView("bundle", rule.sceneIds.count { it !in cleared }.coerceAtLeast(1), rule.group)
 		Rule.Share -> LockView("share")
 		Rule.Box -> LockView("box")
+		Rule.Retired -> LockView("retired")
 	}
 
 	// 가장 가까운 다음 목표. 깜짝 상자는 무엇이 나올지 알리지 않는다

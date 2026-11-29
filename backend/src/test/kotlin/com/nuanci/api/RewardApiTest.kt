@@ -58,7 +58,9 @@ class RewardApiTest {
 			jsonPath("${item("cap")}.owned.color") { value("red") }
 			jsonPath("${item("plant")}.name") { value(null as Any?) }
 			jsonPath("${item("plant")}.lock.remaining") { value(4) }
-			jsonPath("$.next.name") { value("단발머리·덮은 머리") }
+			jsonPath("$.next.name") { value("러그") }
+			// 더 주지 않는 머리 모양 보상은 받은 적 없는 사람에게 보이지 않는다
+			jsonPath(item("hair-1")) { isEmpty() }
 			jsonPath("$.shareCode") { exists() }
 		}
 		clear(visitor, "my-treat").andExpect { jsonPath("$.granted.length()") { value(0) } }

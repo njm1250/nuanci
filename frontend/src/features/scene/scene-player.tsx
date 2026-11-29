@@ -786,7 +786,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
                 무대 아래쪽 바닥은 아래 글 칸이 덮으며 올라온다(STAGE_TUCK). 데스크톱은 4:3 그대로다 */}
-            <div ref={stageSize} style={{ "--stage-px": bubbleScale } as React.CSSProperties} className="relative h-[var(--stage-h)] w-full overflow-hidden md:aspect-[4/3] md:h-auto md:max-h-[calc(100dvh-10rem)]">
+            <div ref={stageSize} style={{ "--stage-px": bubbleScale, "--stage-line": `${bubbleScale}px` } as React.CSSProperties} className="relative h-[var(--stage-h)] w-full overflow-hidden md:aspect-[4/3] md:h-auto md:max-h-[calc(100dvh-10rem)]">
               <Stage
                 spec={spec}
                 reduced={reduced}

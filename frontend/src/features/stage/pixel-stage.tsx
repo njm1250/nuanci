@@ -6,10 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import { CAST, HEROES } from "./cast";
-import { DecorPieces } from "./decor";
+import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
-import { C, shade } from "./palette";
+import { sprite, SpriteDecor, SpriteFigure, SpritePlate, usePlate, useSpritesOn } from "./sprite-figure";
+import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
 import { stagePixel } from "./stage-px";
@@ -17,6 +18,9 @@ import type { PropId, StageSpec } from "./types";
 
 const EDGE = 8;
 const BUBBLE_MAX = 208;
+// 도트 인물과 함께 쓸 세트 외곽선 색. 인물 외곽선(진갈색)보다 한 단계 밝게 둬서 인물이 앞에 서 보이게 한다
+const SET_OUTLINE = "#3a2118";
+
 // 말풍선 아래 꼬리 자리. 말풍선 클래스의 bottom-[9px]와 같다
 const BUBBLE_GAP = 9;
 
@@ -395,21 +399,34 @@ export function PixelStage({
     [set, spec.partner],
   );
   const slots = useRef<Record<Who, Slot>>({ me: { wrap: null, bubble: null }, partner: { wrap: null, bubble: null } });
-  const wall = set.wall[spec.time];
+  const sprites = useSpritesOn();
+  // 도트 인물을 켰고 이 세트의 배경 그림이 있으면, 3D 벽·바닥·가구 대신 그 그림을 쓴다
+  const plate = usePlate(spec.set, spec.time, sprites);
+  // 도트 인물을 켜면 벽·바닥 색도 인물 팔레트 쪽으로 데운다
+  const wall = sprites ? warmTone(set.wall[spec.time]) : set.wall[spec.time];
   const symbol = state?.reaction ? REACTION_SYMBOLS[state.reaction] : null;
   const ink = evening && spec.set === "street" ? "text-fg" : "text-ink";
   // 벽·가구·소품은 말을 고를 때마다 바뀌지 않는다. 같은 요소를 다시 쓰면 React가 수백 개의 메시를 다시 맞춰 보지 않고 넘어가서 누른 뒤 반응이 빨라진다
   const scenery = useMemo(
-    () => (
+    () =>
+      plate ? (
+        <>
+          <SpritePlate plate={plate} on={new Set([...flags, ...decor.map((d) => d.id)])} />
+          {decor.filter((d) => d.id === "mochi").map((d, i) => <SpriteDecor key={`mochi-${i}`} src={sprite("mochi-mini.png")} {...decorAt(d)} platePpu={plate.meta.ppu} tint={plate.meta.tint} />)}
+        </>
+      ) : (
       <>
-        <Backdrop wall={wall} floor={set.floor} indoor={!OUTDOOR.has(spec.set)} />
-        <StaticBatch>
+        <Backdrop wall={wall} floor={sprites ? warmTone(set.floor ?? C.floor) : set.floor} indoor={!OUTDOOR.has(spec.set)} />
+        <StaticBatch outline={sprites ? SET_OUTLINE : undefined} tone={sprites ? warmTone : undefined}>
           <set.Scenery evening={evening} flags={flags} />
-          <DecorPieces items={decor} />
+          {/* 도트 인물을 켜면 구석의 Mochi 장식도 같은 도트 그림으로 바꾼다. 움직이지 않는 묶음(StaticBatch) 밖에 둔다 */}
+          <DecorPieces items={sprites ? decor.filter((d) => d.id !== "mochi") : decor} />
         </StaticBatch>
+        {sprites &&
+          decor.filter((d) => d.id === "mochi").map((d, i) => <SpriteDecor key={`mochi-${i}`} src={sprite("mochi-mini.png")} {...decorAt(d)} />)}
       </>
-    ),
-    [set, wall, evening, flags, decor, spec.set],
+      ),
+    [set, wall, evening, flags, decor, spec.set, sprites, plate],
   );
   const ground = set.floor ?? C.floor;
   const partnerSpeech = state?.partnerSpeaks ?? state?.partnerSays ?? state?.partnerLine;
@@ -453,13 +470,14 @@ export function PixelStage({
           {think && (
             <>
               {/* 꼬리는 머리 쪽으로 갈수록 작아지는 도트 동그라미 두 개 */}
-              <svg aria-hidden width="12" height="10" viewBox="0 0 6 5" shapeRendering="crispEdges" className="absolute bottom-[3px] left-0 -translate-x-1/2">
+              {/* 선은 풍선 몸통과 같은 1칸 굵기 */}
+              <svg aria-hidden width="10" height="7" viewBox="0 0 10 7" shapeRendering="crispEdges" className="absolute bottom-[4px] left-0 -translate-x-1/2">
+                <path d="M3 0h4v1H3zM1 1h2v1H1zM7 1h2v1H7zM0 2h1v3H0zM9 2h1v3H9zM1 5h2v1H1zM7 5h2v1H7zM3 6h4v1H3z" fill="var(--color-ink-fixed)" />
+                <path d="M3 1h4v1H3zM1 2h8v3H1zM3 5h4v1H3z" fill="var(--blue-100)" />
+              </svg>
+              <svg aria-hidden width="6" height="5" viewBox="0 0 6 5" shapeRendering="crispEdges" className="absolute -bottom-[3px] left-[5px]">
                 <path d="M1 0h4v1H1zM0 1h1v3H0zM5 1h1v3H5zM1 4h4v1H1z" fill="var(--color-ink-fixed)" />
                 <path d="M1 1h4v3H1z" fill="var(--blue-100)" />
-              </svg>
-              <svg aria-hidden width="8" height="6" viewBox="0 0 4 3" shapeRendering="crispEdges" className="absolute -bottom-[5px] left-[4px]">
-                <path d="M1 0h2v1H1zM0 1h1v1H0zM3 1h1v1H3zM1 2h2v1H1z" fill="var(--color-ink-fixed)" />
-                <path d="M1 1h2v1H1z" fill="var(--blue-100)" />
               </svg>
             </>
           )}
@@ -469,8 +487,37 @@ export function PixelStage({
     </div>
   );
 
+  // 기존 3D 인물. 도트 캐릭터를 끈 사람에게, 또 그 자세의 도트 그림이 아직 없을 때 쓴다
+  const meFigure = (
+    <Figure
+      placement={set.me}
+      look={{ ...CAST[HEROES[spec.hero ?? "girl"]], wear: spec.wear }}
+      motion={state?.meMotion ?? "idle"}
+      motionKey={state?.meKey ?? 0}
+      talkKey={state?.talkKey ?? 0}
+      reduced={reduced}
+      prop={state?.meProp}
+      talkFor={talkSeconds(state?.meLine)}
+      ground={ground}
+    />
+  );
+  const partnerFigure = (
+    <Figure
+      placement={set.partner}
+      look={CAST[spec.partner]}
+      motion={state?.partnerMotion ?? "idle"}
+      motionKey={state?.partnerKey ?? 0}
+      talkKey={lineKey(partnerSpeech)}
+      reduced={reduced}
+      prop={state?.partnerProp}
+      expression={state?.reaction}
+      talkFor={talkSeconds(partnerSpeech)}
+      ground={ground}
+    />
+  );
+
   return (
-    <div ref={box} className={`absolute inset-0 animate-fade overflow-hidden ${paused ? "[&_*]:[animation-play-state:paused]" : ""}`} style={{ background: wall }}>
+    <div ref={box} className={`absolute inset-0 animate-fade overflow-hidden ${paused ? "[&_*]:[animation-play-state:paused]" : ""}`} style={{ background: plate ? plate.meta.sky : wall }}>
       <Canvas
         flat
         frameloop={paused ? "never" : "demand"}
@@ -485,36 +532,54 @@ export function PixelStage({
         {busy && !paused && <Ticker />}
         {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}
-        <ambientLight intensity={evening ? 1.7 : 2.1} />
-        <directionalLight position={[-3, 4, 6]} intensity={evening ? 0.9 : 1.2} />
+        {/* 도트 인물을 켜면 인물 그림처럼 왼쪽 위에서 오는 따뜻한 빛과, 살짝 차가운 그늘색으로 세트를 비춘다 */}
+        <ambientLight intensity={evening ? 1.7 : 2.1} color={sprites ? "#eeeaff" : undefined} />
+        <directionalLight position={[-3, 4, 6]} intensity={evening ? 0.9 : 1.2} color={sprites ? "#ffe9cc" : undefined} />
 
         {scenery}
         <group {...pickHandlers(onPick, "me")}>
-        <Figure
-          placement={set.me}
-          look={{ ...CAST[HEROES[spec.hero ?? "girl"]], wear: spec.wear }}
-          motion={state?.meMotion ?? "idle"}
-          motionKey={state?.meKey ?? 0}
-          talkKey={state?.talkKey ?? 0}
-          reduced={reduced}
-          prop={state?.meProp}
-          talkFor={talkSeconds(state?.meLine)}
-          ground={ground}
-        />
+        {sprites ? (
+          <SpriteFigure
+            id={HEROES[spec.hero ?? "girl"]}
+            placement={set.me}
+            motion={state?.meMotion ?? "idle"}
+            motionKey={state?.meKey ?? 0}
+            reduced={reduced}
+            ground={ground}
+            target={targets.me}
+            fallback={meFigure}
+            prop={state?.meProp}
+            wear={spec.wear}
+            flatFloor={Boolean(plate)}
+            plate={plate?.meta}
+            talkKey={state?.talkKey ?? 0}
+            talkFor={talkSeconds(state?.meLine)}
+          />
+        ) : (
+          meFigure
+        )}
         </group>
         <group name="cut-partner" {...pickHandlers(onPick, "partner")}>
-        <Figure
-          placement={set.partner}
-          look={CAST[spec.partner]}
-          motion={state?.partnerMotion ?? "idle"}
-          motionKey={state?.partnerKey ?? 0}
-          talkKey={lineKey(partnerSpeech)}
-          reduced={reduced}
-          prop={state?.partnerProp}
-          expression={state?.reaction}
-          talkFor={talkSeconds(partnerSpeech)}
-          ground={ground}
-        />
+        {sprites ? (
+          <SpriteFigure
+            id={spec.partner}
+            placement={set.partner}
+            motion={state?.partnerMotion ?? "idle"}
+            motionKey={state?.partnerKey ?? 0}
+            expression={state?.reaction}
+            reduced={reduced}
+            ground={ground}
+            target={targets.partner}
+            fallback={partnerFigure}
+            prop={state?.partnerProp}
+            flatFloor={Boolean(plate)}
+            plate={plate?.meta}
+            talkKey={lineKey(partnerSpeech)}
+            talkFor={talkSeconds(partnerSpeech)}
+          />
+        ) : (
+          partnerFigure
+        )}
         </group>
       </Canvas>
 
