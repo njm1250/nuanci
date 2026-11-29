@@ -50,7 +50,7 @@ export function VoiceCard({ compact = false, name }: { compact?: boolean; name?:
           {ready && voice.top && <p className="mt-1 text-meta text-ink-subtle">자주 다르게 들린 이유: {TRAP_LABELS[voice.top.trap]} {voice.top.count}번</p>}
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 divide-x-2 divide-ink/10 border-y-2 border-ink/10">
+      <div className="mt-4 grid grid-cols-2 divide-x-2 divide-line border-y-2 border-line">
         {/* 퍼센트는 점수처럼 읽혀서, 몇 번 중 몇 번이었는지로 보여 준다 */}
         <Stat label={voice.answered ? `${voice.answered}번 중 의도대로 들림` : "의도대로 들린 말"} value={voice.answered ? `${voice.good}번` : "–"} />
         <Stat label="해 본 장면" value={`${cleared.length}`} />

@@ -22,7 +22,7 @@ export function useSceneFlow(scene: Scene, onEvent?: (e: FlowEvent) => void) {
   const [reactionKey, setReactionKey] = useState(0);
 
   const step: Step = phase === "base" ? "base" : "followUp";
-  // "내 말로 해 보기"로 판정까지 받은 말은 그 상황의 보기 하나로 더한다. 그래서 고르기·도장·비교·다음으로 넘어가기가 다른 보기와 똑같이 돈다
+  // "직접 입력하기"로 판정까지 받은 말은 그 상황의 보기 하나로 더한다. 그래서 고르기·도장·비교·다음으로 넘어가기가 다른 보기와 똑같이 돈다
   const [own, setOwn] = useState<Record<Step, Choice[]>>({ base: [], followUp: [] });
   const given = step === "base" ? scene.base : scene.followUp;
   const situation = own[step].length ? { ...given, choices: [...given.choices, ...own[step]] } : given;

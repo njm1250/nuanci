@@ -193,7 +193,7 @@ export function WrapUp({
         <div className="blk-frame mt-2.5">
           <div className="blk bg-card-raised px-4 py-4 text-ink">
             <p className="text-ui leading-[1.6]">{scene.discovery}</p>
-            <ul className="mt-3.5 space-y-3 border-t-2 border-dashed border-ink/20 pt-3">
+            <ul className="mt-3.5 space-y-3 border-t-2 border-dashed border-line pt-3">
               {pairs.map((p) => (
                 <li key={p.right}>
                   <p className="font-line text-say leading-snug">{p.right}</p>
@@ -218,7 +218,7 @@ export function WrapUp({
             다음 장면
             {!runDone && <WaitDots reduced={reduced} />}
           </span>
-          <span aria-hidden className="mt-2 flex gap-3 border-2 border-line/50 bg-surface/60 p-2.5">
+          <span aria-hidden className="mt-2 flex gap-3 border-2 border-line bg-surface/60 p-2.5">
             <span className="aspect-[4/3] w-24 shrink-0 bg-surface-strong" />
             <span className="flex-1 space-y-2 pt-1">
               <span className="block h-5 w-2/3 bg-surface-strong" />

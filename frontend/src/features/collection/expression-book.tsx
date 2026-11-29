@@ -2,7 +2,7 @@
 
 import { pairLine, sourcesLine } from "@/features/scene/where";
 import { useState } from "react";
-import { BlockLink, EntryLink } from "@/features/scene/block-ui";
+import { BlockLink, EntryLink, SwitchTrack } from "@/features/scene/block-ui";
 import { useCleared } from "@/features/scene/progress";
 import { sfx } from "@/features/scene/sfx";
 import type { Trap } from "@/features/scene/types";
@@ -94,7 +94,7 @@ function PairRow({
           {pairLine(pair.who, pair.when, pair.whenIsPlace)}
         </p>
       </div>
-      <div className="min-w-0 md:border-l md:border-line/60 md:pl-6">
+      <div className="min-w-0 md:border-l md:border-line md:pl-6">
         <div className="flex items-start gap-2">
           <span className="mt-1">
             <Mark good />
@@ -161,7 +161,7 @@ function PairRow({
         )}
         {!hidden && pair.sources && pair.sources.length > 0 && (
           <details className="group/src mt-2 pl-7 text-meta text-fg-subtle">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+            <summary className="-my-1.5 flex min-h-11 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
               <span aria-hidden className="transition-transform duration-fast group-open/src:rotate-90">
                 <Arrow />
               </span>
@@ -189,7 +189,7 @@ function EmptyBook({ entries }: { entries: BookEntry[] }) {
         </BlockLink>
       )}
       {peek.length > 0 && (
-        <ul className="mt-8 divide-y divide-line/40 border-t-2 border-fg" aria-hidden>
+        <ul className="mt-8 divide-y divide-line border-t-2 border-fg" aria-hidden>
           {peek.map((p) => (
             <li key={`${p.who}:${p.right}`} className="py-3">
               <p className="text-note text-fg-muted">{p.intent}</p>
@@ -326,9 +326,7 @@ export function ExpressionBook({
           <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
             {/* 영어 가리기는 다른 설정과 같은 켜고 끄기 스위치로 */}
             <button type="button" role="switch" aria-checked={hide} onClick={toggleHide} className="flex min-h-11 items-center gap-2.5 text-note text-fg-muted">
-              <span className={`flex h-6 w-11 items-center p-0.5 ${hide ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-                <span className={`size-5 ${hide ? "bg-ink" : "bg-fg"}`} />
-              </span>
+              <SwitchTrack on={hide} />
               영어 가리기
             </button>
           </div>
@@ -352,7 +350,7 @@ export function ExpressionBook({
                         <Arrow />
                       </EntryLink>
                     </div>
-                    <ul className="divide-y divide-line/60 bg-card">
+                    <ul className="divide-y divide-line bg-card">
                       {pairs.map((p) => {
                         const key = `${entry.id}:${p.right}`;
                         const step = stepOf(entry, entry.pairs.indexOf(p));

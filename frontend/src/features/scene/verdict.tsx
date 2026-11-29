@@ -6,7 +6,7 @@ import { TRAP_LABELS, type Choice, type Verdict } from "./types";
 export function Num({ n, dark = false, hover = false }: { n: number; dark?: boolean; hover?: boolean }) {
   return (
     <span
-      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-ink/20 text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink group-hover:text-white" : ""}`}
+      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-line text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink group-hover:text-white" : ""}`}
     >
       {n}
     </span>

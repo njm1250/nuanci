@@ -28,7 +28,7 @@ export function HeroAsk({ done, onPick, className = "" }: { done: boolean; onPic
         <div className="blk-frame-sm">
           <div className="blk flex items-center gap-2 bg-white px-2.5 py-1.5 text-ink-fixed">
             <Mascot scale={2} className="shrink-0" />
-            <p key={String(done)} className="animate-fade font-stage text-note leading-snug">
+            <p key={String(done)} className="animate-fade font-stage text-stage leading-snug">
               {done ? "좋아, 이제 이게 너야!" : "어느 쪽이 너랑 더 닮았어?"}
             </p>
           </div>
@@ -42,7 +42,7 @@ export function HeroAsk({ done, onPick, className = "" }: { done: boolean; onPic
                 onClick={(e) => (e.stopPropagation(), onPick(side))}
                 className="blk-frame-sm group block transition-transform duration-press active:translate-y-px"
               >
-                <span className="blk flex min-h-10 items-center justify-center gap-1.5 bg-white font-stage text-note text-ink-fixed group-hover:bg-[var(--blue-50)]">
+                <span className="blk flex min-h-11 items-center justify-center gap-1.5 bg-white font-stage text-stage text-ink-fixed group-hover:bg-[var(--blue-50)]">
                   {side === "left" && <span aria-hidden>◀</span>}
                   {side === "left" ? "왼쪽이 나!" : "오른쪽이 나!"}
                   {side === "right" && <span aria-hidden>▶</span>}

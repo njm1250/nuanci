@@ -22,7 +22,7 @@ export default async function LearnIndex() {
       {[...byRelation].map(([relation, list]) => (
         <section key={relation} className="mt-8">
           <h2 className="text-body font-bold">{relation}에게</h2>
-          <ul className="mt-2 divide-y divide-line/60 border-y border-line/60">
+          <ul className="mt-2 divide-y divide-line border-y border-line">
             {list.map((e) => (
               <li key={e.slug}>
                 <Link href={`/learn/${e.slug}`} className="flex min-h-11 items-center justify-between gap-3 py-2 text-note text-fg-muted hover:text-fg">

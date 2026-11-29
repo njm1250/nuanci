@@ -115,7 +115,7 @@ export function BookArt({ title, pair, next }: { title: string; pair: Expression
                   <span
                     className={`flex min-h-9 flex-1 items-center border border-dashed border-line px-2 font-label text-ui text-ink-subtle transition-colors duration-press ${phase === 1 ? "bg-surface" : ""}`}
                   >
-                    눌러서 보기
+                    영어 보기
                   </span>
                 ) : (
                   <span className="flex min-h-9 min-w-0 animate-rise items-center font-line text-say-lg leading-snug">{pair.right}</span>
@@ -132,7 +132,7 @@ export function BookArt({ title, pair, next }: { title: string; pair: Expression
             </div>
             {/* 같은 장면의 다음 표현은 자리만 보여 주고 무대 아래로 잘려 나간다 */}
             {next && (
-              <div aria-hidden className="border-t border-line/40 px-3 py-4">
+              <div aria-hidden className="border-t border-line px-3 py-4">
                 <div className="h-2.5 w-[38%] bg-surface" />
                 <div className="mt-2.5 flex items-center gap-2">
                   <span className="size-5 shrink-0 bg-good/40" />

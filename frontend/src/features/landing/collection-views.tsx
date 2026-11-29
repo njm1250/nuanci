@@ -145,10 +145,13 @@ function AllOpenNotice({ done }: { done: number }) {
   return (
     <div className="mb-3 flex items-end gap-2.5">
       <Mascot scale={2} className="shrink-0" />
-      <Link href="/scenes" className="blk-frame-sm mb-2 animate-pop">
-        <span className="blk flex items-center gap-1.5 whitespace-nowrap bg-white px-2.5 py-1.5 text-note font-bold leading-none text-ink-fixed">
-          이제 모든 장면이 열려 있어!
-          <Arrow />
+      {/* 말풍선 모양은 그대로 두고, 위아래 여백으로 누르는 칸만 44px 넘게 넓힌다 */}
+      <Link href="/scenes" className="-mb-0.5 -mt-2.5 block py-2.5">
+        <span className="blk-frame-sm block animate-pop">
+          <span className="blk flex items-center gap-1.5 whitespace-nowrap bg-white px-2.5 py-1.5 text-note font-bold leading-none text-ink-fixed">
+            이제 모든 장면이 열려 있어!
+            <Arrow />
+          </span>
         </span>
       </Link>
     </div>
@@ -172,7 +175,7 @@ export function HomeShelf({ scenes }: { scenes: ShelfScene[] }) {
   const done = countDone(scenes, cleared);
   return (
     // 데스크톱은 왼쪽 넓은 칸에 할 장면과 모음을, 오른쪽 좁은 칸에 내 기록을 둔다. 모바일은 할 장면이 먼저다
-    <section className="flex animate-fade flex-col px-4 pb-2 pt-7 md:px-0 md:pb-6 md:pt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
+    <section className="flex animate-fade flex-col px-4 pb-2 pt-3 md:px-0 md:pb-6 md:pt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
       <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
         <h2 className="mb-2 text-body font-bold lg:hidden">{next ? "이어서 할 장면" : "모든 장면을 다 해 봤어요"}</h2>
         {next ? (
@@ -215,7 +218,7 @@ export function HomeShelf({ scenes }: { scenes: ShelfScene[] }) {
         <div className="order-5 mt-6 lg:mt-0">
           <AllOpenNotice done={cleared.length} />
           <div className="blk-frame blk-strong">
-            <ul className="blk divide-y-2 divide-ink/10 bg-card-raised text-ink">
+            <ul className="blk divide-y-2 divide-line bg-card-raised text-ink">
               <li>
                 <Link href="/expressions" className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-ink/5">
                   <span>
@@ -291,7 +294,8 @@ function SectionTitle({ title, total, done, small = false }: { title: string; to
   const Tag = small ? "h3" : "h2";
   return (
     <Tag className="flex flex-wrap items-baseline gap-x-2">
-      <span className={small ? "font-poster text-display-sm" : "font-poster text-display md:text-display-lg"}>{title}</span>
+      {/* 묶음 제목은 화면 제목(전체 장면)보다 한 단계 아래로 둔다. 같은 크기면 화면 제목과 묶음 제목이 구분되지 않았다 */}
+      <span className={small ? "text-title font-bold" : "font-poster text-display-sm"}>{title}</span>
       <span className="text-note text-fg-subtle">{progressNote(total, done)}</span>
     </Tag>
   );
@@ -376,7 +380,7 @@ export function AllScenes({ scenes }: { scenes: ShelfScene[] }) {
             type="button"
             onClick={() => setOnly(c.key)}
             aria-pressed={only === c.key}
-            className={`min-h-9 shrink-0 whitespace-nowrap border-2 px-3 font-label text-ui ${only === c.key ? "border-fg bg-fg text-page" : "border-fg-subtle/40 text-fg-muted"}`}
+            className={`min-h-11 shrink-0 whitespace-nowrap border-2 px-3 font-label text-ui ${only === c.key ? "border-fg bg-fg text-page" : "border-line text-fg-muted"}`}
           >
             {c.label}
           </button>
@@ -393,7 +397,7 @@ export function AllScenes({ scenes }: { scenes: ShelfScene[] }) {
       ))}
       {pastShown.length > 0 && (
         <section className="mt-14 border-t-2 border-fg pt-8">
-          <h2 className="font-poster text-display md:text-display-lg">지난 특집</h2>
+          <h2 className="font-poster text-display-sm">지난 특집</h2>
           {pastShown.map((l) => (
             <div key={l.key} className="mt-6">
               <SectionTitle title={l.feature.name} total={l.scenes.length} done={l.done} small />
