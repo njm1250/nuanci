@@ -201,11 +201,11 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
     ? previewItem.kind === "wear"
       ? "어때, 잘 어울려? 얼른 받고 싶다!"
       : "방에 두면 딱이겠는데?"
-    : "여기가 내 아지트야!";
+    : "내 아지트야! 콕 눌러 봐";
 
   return (
-    <div className="md:grid md:grid-cols-[minmax(0,1fr)_400px] md:items-start md:gap-10">
-      <div className="sticky top-[var(--header-shown)] z-10 -mx-4 bg-page px-4 pb-3 transition-[top] duration-base ease-out md:top-[calc(var(--header-shown)+1.5rem)] md:mx-0 md:bg-transparent md:px-0">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10">
+      <div className="sticky top-[var(--header-shown)] z-10 -mx-4 bg-page px-4 pb-3 transition-[top] duration-base ease-out md:-mx-8 md:px-8 lg:top-[calc(var(--header-shown)+1.5rem)] lg:mx-0 lg:bg-transparent lg:px-0">
         {next && (
           <NextReward
             next={next}
@@ -215,7 +215,7 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
           />
         )}
         <Panel>
-          <div className="relative aspect-[4/3] max-h-[32dvh] w-full overflow-hidden md:max-h-none">
+          <div className="relative aspect-[4/3] max-h-[32dvh] w-full overflow-hidden lg:max-h-none">
             <Stage
               spec={{ set: "room", time: "day", partner: "mochi", hero: look.hero, wear: stageWear, flags: [`books-${cleared.length}`, ...stagePlaced] }}
               state={{
@@ -230,6 +230,7 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
                 partnerLine: mochiPoke?.line,
               }}
               onPick={pokeStage}
+              reduced={reduced}
             />
           </div>
         </Panel>
@@ -250,12 +251,10 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
               끄기
             </button>
           </div>
-        ) : !poke ? (
-          <p className="mt-1.5 text-center text-meta text-fg-subtle">주인공이나 모치를 콕 눌러 봐!</p>
         ) : null}
       </div>
 
-      <div className="mt-3 md:mt-0">
+      <div className="mt-3 lg:mt-0">
         {shown ? (
           <div className="mb-5">
             <RewardCard key={shown.id} item={shown} reduced={reduced} onClose={closeShown} />
@@ -268,7 +267,7 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
           )
         )}
 
-        <div role="tablist" aria-label="아지트" className="grid grid-cols-3 border-2 border-fg-subtle/40">
+        <div role="tablist" aria-label="아지트" className="grid grid-cols-3 border-2 border-line">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -326,11 +325,8 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
                 ))}
               </ul>
               {lockedOnly.length > 0 && (
-                <section className="mt-6 border-t-2 border-line/60 pt-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-label text-ui text-fg">{tab === "wear" ? "다음에 받을 옷" : "다음에 받을 물건"}</h3>
-                    <span className="text-meta text-fg-subtle">눌러서 미리 보기</span>
-                  </div>
+                <section className="mt-6 border-t-2 border-line pt-4">
+                  <h3 className="font-label text-ui text-fg">{tab === "wear" ? "다음에 받을 옷" : "다음에 받을 물건"}</h3>
                   <ul className="mt-2.5 grid grid-cols-3 gap-2">
                     {(showLocked ? lockedOnly : lockedOnly.slice(0, 3)).map((r) => (
                       <li key={r.id}>

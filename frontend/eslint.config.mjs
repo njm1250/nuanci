@@ -95,6 +95,23 @@ const noTranslucentBlock = {
   },
 };
 
+// 선은 반투명 색(border-ink/10 같은)으로 긋지 않는다. 흰 바탕에서 거의 안 보이는 선이 생겨 "구분선이 안 보인다"는 지적이 반복됐다.
+// 1px 구분선은 line 토큰, 입력칸·고르는 칸 테두리는 3:1 대비를 넘는 ink-subtle이나 진한 테두리를 쓴다
+const noFaintLine = {
+  meta: { type: "problem", schema: [] },
+  create(context) {
+    const check = (node, text) => {
+      const hit = text.match(/(^|[\s:])((?:border|divide|ring|outline|decoration)(?:-[trblxy])?-(?:ink|fg|line|ink-subtle|fg-subtle|ink-muted|fg-muted)\/[0-9]+)/);
+      if (!hit) return;
+      context.report({ node, message: `반투명 선(${hit[2]})을 쓰지 않는다. 흰 바탕에서 안 보인다. 구분선은 border-line·divide-line, 입력칸·고르는 칸 테두리는 ring-ink-subtle이나 border-fg를 쓴다.` });
+    };
+    return {
+      Literal(node) { if (typeof node.value === "string") check(node, node.value); },
+      TemplateElement(node) { check(node, node.value.raw); },
+    };
+  },
+};
+
 // 핑크 주 버튼 면(bg-cta)은 BlockButton·BlockLink 안에만 둔다. 손으로 만든 주 버튼은 모양이 조금씩 어긋나고, 누를 수 없는 곳에 핑크가 번진다
 // 켜짐 상태를 핑크로 보여 주는 누름 칸(보상 착용, 아지트 물건)은 예외
 const ctaAllowed = ["src/features/scene/block-ui.tsx", "src/features/rewards/reward-reveal.tsx", "src/features/account/room-view.tsx"];
@@ -114,7 +131,7 @@ const ctaInBlockUi = {
   },
 };
 
-const nuanci = { rules: { "cta-in-block-ui": ctaInBlockUi, "grid-base-cols": gridBaseCols, "no-translucent-block": noTranslucentBlock, "no-hooks-escape": noHooksEscape, "no-timer-patch": noTimerPatch } };
+const nuanci = { rules: { "cta-in-block-ui": ctaInBlockUi, "grid-base-cols": gridBaseCols, "no-translucent-block": noTranslucentBlock, "no-faint-line": noFaintLine, "no-hooks-escape": noHooksEscape, "no-timer-patch": noTimerPatch } };
 
 const eslintConfig = defineConfig([
   // 다시 쓸 일이 없어진 eslint-disable 주석은 남겨 두지 않는다. 남은 예외는 진짜 예외만이어야 한다
@@ -146,6 +163,7 @@ const eslintConfig = defineConfig([
       "no-restricted-syntax": ["error", ...designRules],
       "nuanci/grid-base-cols": "error",
       "nuanci/no-translucent-block": "error",
+      "nuanci/no-faint-line": "error",
       "nuanci/cta-in-block-ui": "error",
       // 글자 없는 버튼·링크는 화면 읽기와 자동 검사에서 이름 없는 칸이 된다. aria-label로 동작을 말한다
       "jsx-a11y/control-has-associated-label": ["error", {

@@ -142,7 +142,7 @@ export function RunResult({ run, onShare, shareState }: { run: Run; onShare: () 
       {/* 위: 결과 한 줄을 도트 제목으로 크게, 옆에 녹음실 Mochi. 몇 번 중 몇 번은 칸으로도 보여 준다 */}
       <div className="flex items-end gap-3 bg-surface px-4 pb-4 pt-3.5 text-ink">
         <div className="min-w-0 flex-1">
-          <p className="text-meta text-ink-subtle">방금 세 장면에서 네 영어는…</p>
+          <p className="text-meta text-ink-subtle">방금 세 장면에서 내 영어는…</p>
           <p className="mt-1.5 font-poster text-display-sm leading-[1.25]">{headline}</p>
           <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-ink-muted">
             <span role="img" aria-label={`${picks.length}번 중 ${good}번`} className="flex gap-0.5">
@@ -155,12 +155,12 @@ export function RunResult({ run, onShare, shareState }: { run: Run; onShare: () 
         </div>
         <MochiOnAir />
       </div>
-      <div className="border-t-2 border-dashed border-ink/30 px-4 pb-1 pt-3.5">
+      <div className="border-t-2 border-dashed border-line px-4 pb-1 pt-3.5">
         {mishaps.length > 0 ? (
           <>
             <p className="font-poster text-title text-ink">의도와 다르게 들린 말</p>
             {/* 녹음 대본처럼: 하고 싶던 말, 실제로 한 영어, 소리 줄 끝에 상대에게 들린 느낌 */}
-            <ul className="mt-1 divide-y divide-line/60">
+            <ul className="mt-1 divide-y divide-line">
               {mishaps.map((p, i) => (
                 <li key={`${p.sceneId}:${p.step}`} className="py-3">
                   <p className="text-meta leading-snug text-ink-subtle">{quotedIntent(p.intent)}</p>
@@ -184,7 +184,7 @@ export function RunResult({ run, onShare, shareState }: { run: Run; onShare: () 
           <p className="py-2 text-body leading-snug">모두 의도대로 들렸어요.</p>
         )}
         {/* 이 화면의 분홍 주 버튼은 아래 고정 칸의 다음 장면이라, 결과 보내기는 흰 보조 버튼으로 둔다 */}
-        <div className="mt-1 flex items-center justify-between gap-3 border-t border-ink/10 py-2.5">
+        <div className="mt-1 flex items-center justify-between gap-3 border-t border-line py-2.5">
           <p className="min-w-0 text-meta text-ink-subtle">친구에게 내 결과를 보내 볼까요?</p>
           <BlockButton onClick={onShare} className="shrink-0" faceClassName="flex items-center gap-1.5 font-label text-ui text-ink">
             {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : "결과 보내기"}

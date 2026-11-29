@@ -90,8 +90,8 @@ export default async function LearnPage({ params }: PageProps<"/learn/[slug]">) 
             {a.line}
           </p>
         ))}
-        <p className="mt-3 text-note leading-relaxed text-ink-muted">{e.right.why}</p>
-        {e.right.detail && <p className="mt-2 text-note leading-relaxed text-ink-muted">{e.right.detail}</p>}
+        <p className="mt-3 text-body leading-relaxed text-ink-muted">{e.right.why}</p>
+        {e.right.detail && <p className="mt-2 text-body leading-relaxed text-ink-muted">{e.right.detail}</p>}
       </section>
 
       <section className="mt-6">
@@ -105,11 +105,11 @@ export default async function LearnPage({ params }: PageProps<"/learn/[slug]">) 
               </p>
               <p className="mt-1.5 pl-8 text-meta text-ink-subtle">{w.tags.join(" · ")}</p>
               {w.says && (
-                <p className="mt-2 pl-8 text-note text-ink-muted">
+                <p className="mt-2 pl-8 text-body text-ink-muted">
                   {e.partnerName}: “<span className="font-line text-ink">{w.says}</span>”
                 </p>
               )}
-              <p className="mt-2 pl-8 text-note leading-relaxed text-ink-muted">{w.why}</p>
+              <p className="mt-2 pl-8 text-body leading-relaxed text-ink-muted">{w.why}</p>
             </li>
           ))}
         </ul>
@@ -124,7 +124,7 @@ export default async function LearnPage({ params }: PageProps<"/learn/[slug]">) 
       {others.length > 0 && (
         <section className="mt-10">
           <h2 className="text-body font-bold">{e.relation}에게 쓰는 다른 표현</h2>
-          <ul className="mt-2 divide-y divide-line/60 border-y border-line/60">
+          <ul className="mt-2 divide-y divide-line border-y border-line">
             {others.map((o) => (
               <li key={o.slug}>
                 <Link href={`/learn/${o.slug}`} className="flex min-h-11 items-center justify-between gap-3 py-2 text-note text-fg-muted hover:text-fg">
@@ -137,7 +137,7 @@ export default async function LearnPage({ params }: PageProps<"/learn/[slug]">) 
         </section>
       )}
       <p className="mt-8 text-meta">
-        <Link href="/learn" className="text-fg-subtle underline underline-offset-4 hover:text-fg">
+        <Link href="/learn" className="inline-flex min-h-11 items-center text-fg-subtle underline underline-offset-4 hover:text-fg">
           표현 전체 보기
         </Link>
       </p>

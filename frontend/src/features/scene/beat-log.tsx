@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SpeakerTag } from "./block-ui";
+import { Expand, SpeakerTag } from "./block-ui";
 import { type Beat } from "./types";
 import { Caret } from "./scene-parts";
 
@@ -48,15 +48,15 @@ export function LeadRecap({ beats, partnerName, translate }: { beats: Beat[]; pa
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-1.5">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="-mx-1 flex min-h-9 items-center gap-1.5 px-1 text-meta text-fg-subtle underline decoration-fg-subtle/40 underline-offset-4 hover:text-fg">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="-mx-1 -my-1 flex min-h-11 items-center gap-1.5 px-1 text-meta text-fg-subtle underline decoration-line underline-offset-4 hover:text-fg">
         {open ? "앞 대화 접기" : "앞 대화 다시 보기"}
         <Caret open={open} />
       </button>
-      {open && (
-        <div className="mb-2 mt-1 animate-fade border-l-2 border-line pl-3">
+      <Expand open={open}>
+        <div className="mb-2 mt-1 border-l-2 border-line pl-3">
           <BeatLog beats={beats} partnerName={partnerName} translate={translate} />
         </div>
-      )}
+      </Expand>
     </div>
   );
 }

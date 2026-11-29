@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useInquiry } from "@/features/inquiry/inquiry-form";
-import { Panel } from "@/features/scene/block-ui";
+import { Panel, SwitchTrack } from "@/features/scene/block-ui";
 import { useCleared } from "@/features/scene/progress";
 import { ReactionFace } from "@/features/scene/reaction-face";
 import { toggleCalmMode, useCalmMode } from "@/features/scene/calm-mode";
@@ -37,7 +37,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section>
       <h2 className="mb-1 text-note font-semibold text-fg-muted">{title}</h2>
-      <div className="divide-y divide-line/40 border-y border-line/40">{children}</div>
+      <div className="divide-y divide-line border-y border-line">{children}</div>
     </section>
   );
 }
@@ -93,7 +93,7 @@ function IdCard({ cleared, ranks }: { cleared: number; ranks: RankRule[] }) {
           {next && <p className="mt-1 break-all text-meta text-ink-muted">장면 {next.min - cleared}개 더 하면 {next.name}</p>}
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 divide-x-2 divide-ink/10 border-y-2 border-ink/10">
+      <div className="mt-4 grid grid-cols-2 divide-x-2 divide-line border-y-2 border-line">
         {/* 성취는 전체 중 몇 개가 아니라 내가 해낸 개수로 보여 준다. 다음 목표는 위 직급 줄이 맡는다 */}
         <Stat href="/scenes" label="해 본 장면" value={`${cleared}`} />
         <Stat href="/expressions" label="표현 모음" value={`${cleared * PAIRS_PER_SCENE}`} />
@@ -113,20 +113,39 @@ function Profile() {
   const account = useAccount();
   const notice = useSyncExternalStore(noop, () => new URLSearchParams(location.search).get("login"), () => null);
 
-  // 로그인 확인 중이거나 로그인 기능이 아직 꺼져 있으면 빈 안내 칸을 차지하지 않는다
-  if (account.status === "loading") return null;
-  if (account.status === "member" && account.me) {
-    return (
-      <Panel>
-        <div className="p-4">
-          {notice === "1" && <p className="mb-2 text-note text-ink-muted">로그인했어요. 이 기기 기록을 계정에 합쳤어요.</p>}
-          <p className="truncate text-note text-ink-muted">{account.me.email}로 로그인했어요</p>
-        </div>
-      </Panel>
-    );
-  }
-  if (!account.google) return null;
+  // 로그인 확인 중이거나 로그인 기능이 아직 꺼져 있으면 빈 안내 칸을 차지하지 않는다.
+  // 로그인한 사람의 계정 정보는 상자 하나를 줄 만큼 무겁지 않아서, 설정 칸의 '계정' 줄(AccountSection)이 맡는다
+  if (account.status !== "guest" || !account.google) return null;
   return <GuestProfile notice={notice} google={account.google} />;
+}
+
+// 설정 칸의 계정 묶음. 어떤 계정으로 들어와 있는지 한 줄, 로그아웃과 계정 삭제를 같은 목록 줄로 둔다
+function AccountSection() {
+  const account = useAccount();
+  const notice = useSyncExternalStore(noop, () => new URLSearchParams(location.search).get("login"), () => null);
+  const [busy, setBusy] = useState(false);
+  if (account.status !== "member" || !account.me) return null;
+  const remove = async () => {
+    if (!window.confirm("계정을 지우면 계정에 저장한 기록과 꾸민 모습이 모두 사라져요. 이 기기에 남은 기록은 그대로예요. 지울까요?")) return;
+    setBusy(true);
+    await deleteAccount();
+    setBusy(false);
+  };
+  return (
+    <Section title="계정">
+      {/* 막 로그인한 순간에만, 기록을 합쳤다는 걸 한 번 알린다 */}
+      {notice === "1" && <p role="status" className="py-2.5 text-note text-fg-muted">로그인했어요. 이 기기 기록을 계정에 합쳤어요.</p>}
+      <div className={rowClass}>
+        <span className="min-w-0 truncate text-fg-muted">{account.me.email}</span>
+        <button type="button" onClick={() => void logout()} className="min-h-11 shrink-0 font-label text-ui text-fg underline underline-offset-4">
+          로그아웃
+        </button>
+      </div>
+      <button type="button" onClick={remove} disabled={busy} className={`${rowClass} text-fg-subtle disabled:opacity-40`}>
+        {busy ? "지우는 중…" : "계정 삭제"}
+      </button>
+    </Section>
+  );
 }
 
 // 내가 자주 빠지는 함정 Top 3 막대 그래프. 실제 오답 기록이 쌓이면 가장 자주 걸린 패턴부터 보여 준다
@@ -156,7 +175,7 @@ function TrapChart() {
         <span>내가 자주 빠지는 함정</span>
         <span className="text-meta text-fg-muted">TOP {top3.length}</span>
       </div>
-      <ol className="divide-y divide-ink/10 px-4 py-1 text-ink">
+      <ol className="divide-y divide-line px-4 py-1 text-ink">
         {top3.map((item, i) => {
           const pct = Math.max(12, Math.round((item.count / max) * 100));
           return (
@@ -219,20 +238,15 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
   const dark = useTheme() === "dark";
   const member = account.status === "member";
   const { open: openInquiry, element } = useInquiry();
-  const [busy, setBusy] = useState(false);
-
-  const remove = async () => {
-    if (!window.confirm("계정을 지우면 계정에 저장한 기록과 꾸민 모습이 모두 사라져요. 이 기기에 남은 기록은 그대로예요. 지울까요?")) return;
-    setBusy(true);
-    await deleteAccount();
-    setBusy(false);
-  };
 
   return (
-    <div className="space-y-6 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:items-start md:gap-10 md:space-y-0">
+    <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10 lg:space-y-0">
       <div className="space-y-6">
       {/* 이 화면의 주인공은 "내 영어 말투"다. 보상을 다시 켜도 직급 사원증(IdCard)이 이 자리를 차지하지 않게, 말투 카드를 늘 맨 위에 둔다 */}
       <VoiceCard name={account.status === "member" ? (account.me?.name ?? undefined) : undefined} />
+
+      {/* 연속 기록은 말투 카드와 같은 '내 상태'라 그 바로 아래에 둔다. 아지트 바로 가기 뒤에 두면 상태가 둘로 갈라져 보였다 */}
+      {FEATURES.streak && <StreakSection member={member} />}
 
       <TrapChart />
 
@@ -255,8 +269,6 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
       {/* 로그인을 닫아 둔 동안에도 이미 로그인한 사람은 계정을 보고 로그아웃할 수 있어야 한다 */}
       {(FEATURES.login || member) && <Profile />}
 
-      {FEATURES.streak && <StreakSection member={member} />}
-
       </div>
 
       <div className="space-y-6">
@@ -264,17 +276,13 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
         <div className={rowClass}>
           <span id="sound-label">효과음</span>
           <button type="button" role="switch" aria-checked={sound} aria-labelledby="sound-label" onClick={toggleSound} className="grid min-h-11 place-items-center">
-            <span className={`flex h-6 w-11 items-center p-0.5 ${sound ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-              <span className={`size-5 ${sound ? "bg-ink" : "bg-fg"}`} />
-            </span>
+            <SwitchTrack on={sound} />
           </button>
         </div>
         <div className={rowClass}>
           <span id="translation-label">대사 번역</span>
           <button type="button" role="switch" aria-checked={translate} aria-labelledby="translation-label" onClick={toggleTranslation} className="grid min-h-11 place-items-center">
-            <span className={`flex h-6 w-11 items-center p-0.5 ${translate ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-              <span className={`size-5 ${translate ? "bg-ink" : "bg-fg"}`} />
-            </span>
+            <SwitchTrack on={translate} />
           </button>
         </div>
         <div className={rowClass}>
@@ -283,20 +291,18 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
             <span className="block text-meta text-fg-subtle">움직임·자동 넘김을 줄여 영어에 집중해요</span>
           </span>
           <button type="button" role="switch" aria-checked={calm} aria-labelledby="calm-label" onClick={toggleCalmMode} className="grid min-h-11 shrink-0 place-items-center">
-            <span className={`flex h-6 w-11 items-center p-0.5 ${calm ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-              <span className={`size-5 ${calm ? "bg-ink" : "bg-fg"}`} />
-            </span>
+            <SwitchTrack on={calm} />
           </button>
         </div>
         <div className={rowClass}>
           <span id="theme-label">밤 화면</span>
           <button type="button" role="switch" aria-checked={dark} aria-labelledby="theme-label" onClick={() => setTheme(dark ? "light" : "dark")} className="grid min-h-11 place-items-center">
-            <span className={`flex h-6 w-11 items-center p-0.5 ${dark ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-              <span className={`size-5 ${dark ? "bg-ink" : "bg-fg"}`} />
-            </span>
+            <SwitchTrack on={dark} />
           </button>
         </div>
       </Section>
+
+      <AccountSection />
 
       <Section title="안내">
         <Link href="/terms" className={rowClass}>
@@ -313,16 +319,6 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
         </button>
       </Section>
 
-      {member && (
-        <div className="flex justify-center gap-6">
-          <button type="button" onClick={() => void logout()} className="min-h-11 font-label text-ui text-fg-muted underline underline-offset-4">
-            로그아웃
-          </button>
-          <button type="button" onClick={remove} disabled={busy} className="min-h-11 font-label text-ui text-fg-subtle underline underline-offset-4 disabled:opacity-40">
-            계정 삭제
-          </button>
-        </div>
-      )}
       <p className="text-center text-meta text-fg-subtle">© 2026 nuanci</p>
       </div>
       {element}

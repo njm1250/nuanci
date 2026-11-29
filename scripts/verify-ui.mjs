@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 실행 중인 화면을 직접 열어 검증 증거를 남긴다: 화면 크기·방문 상태·밝기 조합마다 스크린샷과 기계 검사 결과
+// 실행 중인 화면을 직접 열어 검증 증거를 남긴다: 화면 크기·방문 상태·밝기 조합마다 스크린샷과 기계 검사 결과(응답, 가로 넘침, main·h1 개수, 글자 대비, 콘솔 오류)
 // 사용법: node scripts/verify-ui.mjs [경로 ...] [--site URL] [--full] [--widths 390,1440] [--visits first,returning] [--themes light,dark] [--text 100,200]
 //   기본은 390px 첫 방문 밝은 화면 한 조합만. --full이면 세 축 모두 전체
 //   --text 200은 브라우저 글자 200%(글자 토큰이 rem이라 html 글자 크기로 흉내 낸다). --full에도 들어가지 않는다
@@ -57,6 +57,69 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const outDir = join(root, ".dev", "verify", stamp);
 mkdirSync(outDir, { recursive: true });
 
+// 화면에 보이는 글자마다 실제 글자색과 그 뒤 바탕색을 재서 WCAG AA(본문 4.5:1, 큰 글자 3:1)에 못 미치는 곳을 돌려준다.
+// 밤 화면에서 카드 규칙이 안 걸려 먹색 글자가 남색 카드에 묻힌 일이 있어서, 체크리스트 대신 기계로 잰다.
+// 브라우저 안에서 돌기 때문에 바깥 변수를 쓰지 않는다
+function lowContrast() {
+  const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  // oklab·color-mix처럼 어떤 색 표기든 캔버스에 칠해 rgba로 읽는다
+  const rgba = (css) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = "#000";
+    canvas.fillStyle = css;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+    return { r, g, b, a: a / 255 };
+  };
+  const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+  const lum = ({ r, g, b }) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // 뒤에서부터 반투명 바탕을 겹쳐 실제로 보이는 바탕색을 만든다. 가상 요소(::before)로 칠한 머리줄 면도 바탕으로 본다.
+  // 바탕을 찾기 전에 무대 캔버스나 그림과 겹치면 뒤 색을 알 수 없어서 null(재지 않음)을 돌려준다
+  const backdrop = (el) => {
+    const layers = [];
+    const box = el.getBoundingClientRect();
+    for (let e = el; e; e = e.parentElement) {
+      if (e !== el && [...e.querySelectorAll("canvas, img")].some((m) => overlaps(m.getBoundingClientRect(), box))) return null;
+      const own = rgba(getComputedStyle(e).backgroundColor);
+      const before = rgba(getComputedStyle(e, "::before").backgroundColor);
+      if (own.a > 0) layers.push(own);
+      if (own.a < 1 && before.a > 0) layers.push(before);
+      if (layers.length && layers[layers.length - 1].a >= 1) break;
+    }
+    return layers.reduceRight((under, top) => over(top, under), { r: 255, g: 255, b: 255, a: 1 });
+  };
+  const out = [];
+  const seen = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const el = node.parentElement;
+    const text = node.textContent.trim();
+    if (!el || !text || seen.has(el)) continue;
+    seen.add(el);
+    const cs = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    if (cs.visibility !== "visible" || box.width * box.height < 4) continue;
+    let opacity = 1;
+    for (let e = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+    if (opacity < 0.1) continue;
+    const back = backdrop(el);
+    if (!back) continue;
+    const fg = rgba(cs.color);
+    const front = over({ ...fg, a: fg.a * opacity }, back);
+    const [hi, lo] = [lum(front), lum(back)].sort((a, b) => b - a);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    const size = parseFloat(cs.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) out.push(`"${text.slice(0, 20)}" ${ratio.toFixed(2)}:1 (${size}px)`);
+  }
+  return out;
+}
+
 const browser = await chromium.launch();
 const rows = [];
 const failedRows = [];
@@ -92,6 +155,8 @@ for (const route of routes) {
             if (m.overflow > 1) problems.push(`가로로 ${m.overflow}px 넘침`);
             if (m.mains !== 1) problems.push(`main ${m.mains}개`);
             if (m.h1s !== 1) problems.push(`h1 ${m.h1s}개`);
+            const low = await page.evaluate(lowContrast);
+            if (low.length) problems.push(`글자 대비 미달 ${low.length}곳: ${low.slice(0, 3).join(" / ")}`);
             await page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
           } catch (e) {
             problems.push(`열기 실패: ${e.message.split("\n")[0]}`);

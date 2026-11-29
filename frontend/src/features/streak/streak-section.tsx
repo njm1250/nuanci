@@ -29,7 +29,7 @@ export function StreakSection({ member }: { member: boolean }) {
     <section id="streak" className="scroll-mt-4">
       <h2 className="mb-2 text-body font-bold text-fg">연속 기록</h2>
       <Panel>
-        <div className="divide-y-2 divide-ink/10 px-4">
+        <div className="divide-y-2 divide-line px-4">
           <div className="flex items-center gap-3 py-4">
             <Flame lit={Boolean(streak?.today)} size={36} />
             <div className="min-w-0 flex-1">
@@ -39,7 +39,7 @@ export function StreakSection({ member }: { member: boolean }) {
           </div>
 
           {/* 카페 도장 쿠폰처럼 한 날에 도장 하나. 도장마다 조금씩 다르게 기울여 손으로 찍은 것처럼 보이게 한다 */}
-          <ol className="grid grid-cols-7 gap-1 border-t-2 border-dashed border-ink/25 py-3" aria-label="최근 7일 도장">
+          <ol className="grid grid-cols-7 gap-1 border-t-2 border-dashed border-line py-3" aria-label="최근 7일 도장">
             {week.map((done, i) => {
               const today = i === 6;
               return (
@@ -101,9 +101,9 @@ export function StreakSection({ member }: { member: boolean }) {
 const RING = ["....xxxx....", "..xx....xx..", ".x........x.", ".x........x.", "x..........x", "x..........x", "x..........x", "x..........x", ".x........x.", ".x........x.", "..xx....xx..", "....xxxx...."];
 export const STAMP_TILTS = [-8, 5, -3, 9, -6, 3, -10];
 
-function Ring({ color, size }: { color: string; size: number }) {
+function Ring({ color, size, opacity = 1 }: { color: string; size: number; opacity?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden className="absolute inset-0">
+    <svg width={size} height={size} viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden className="absolute inset-0" opacity={opacity}>
       {RING.flatMap((row, y) => row.split("").map((c, x) => (c === "x" ? <rect key={`${y}-${x}`} x={x} y={y} width={1} height={1} fill={color} /> : null)))}
     </svg>
   );
@@ -113,7 +113,8 @@ function Ring({ color, size }: { color: string; size: number }) {
 export function StampSlot({ done, today, tilt }: { done: boolean; today: boolean; tilt: number }) {
   return (
     <span className="relative grid size-9 place-items-center" style={done ? { rotate: `${tilt}deg` } : undefined}>
-      <Ring color={done ? "#c42b2b" : today ? "rgb(20 19 23 / 0.45)" : "rgb(20 19 23 / 0.15)"} size={36} />
+      {/* 빈 칸은 글자색을 따라가서 밤 화면 카드 위에서도 보인다 */}
+      <Ring color={done ? "#c42b2b" : "currentColor"} opacity={done ? 1 : today ? 0.45 : 0.2} size={36} />
       {done && <span className="relative font-label-strong text-meta leading-none text-seal">참</span>}
     </span>
   );

@@ -8,7 +8,7 @@ import type { Expression, Verdict } from "./types";
 export type FreeOutcome = "pending" | "matched" | "reacted" | "off_topic" | "too_far" | "failed";
 export type FreeLine = { step: "base" | "followUp"; line: string; outcome: FreeOutcome; choiceId?: string; verdict?: Verdict; heard?: string; expression?: Expression; thought?: string };
 
-// 보기 목록의 마지막 칸 "내 말로 해 보기". 떠올린 영어가 보기와 같은 표현이면 서버가 그 보기를 알려 주고,
+// 보기 목록의 마지막 칸 "직접 입력하기". 떠올린 영어가 보기와 같은 표현이면 서버가 그 보기를 알려 주고,
 // 아니면 판정·들린 느낌·표정·속마음을 돌려준다. 어느 쪽이든 부모가 내 말을 보기 하나로 더해 다른 보기처럼 고른다(도장·비교·다음으로).
 // 무대와 Mochi의 말은 부모(scene-player)가 free 값으로 그린다
 export function FreeLineSlot({
@@ -87,10 +87,9 @@ export function FreeLineSlot({
         <span aria-hidden className="grid size-6 shrink-0 place-items-center bg-ink font-label text-ui text-white">
           {n}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-label-strong text-body">내 말로 해 보기</span>
-          <span className="block text-meta text-ink-muted">떠올린 영어를 그대로 말하면 상대가 반응</span>
-        </span>
+        {/* 연필과 이름으로 할 일이 보여서 설명 줄은 두지 않는다. 화면 읽기에는 무엇이 일어나는지 붙인다 */}
+        <span className="min-w-0 flex-1 font-label-strong text-body">직접 입력하기</span>
+        <span className="sr-only">떠올린 영어를 입력하면 상대가 반응해요</span>
         <svg width="20" height="20" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden className="shrink-0 fill-current text-ink">
           <path d="M6 0h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-2h1v-1h1v-1h1v-1h1v-1h1z" />
         </svg>
@@ -109,7 +108,7 @@ export function FreeLineSlot({
         </p>
         <div className="mt-2 pl-9">
           {free.outcome === "pending" ? (
-            <span aria-label="듣는 중" className="flex h-6 items-center gap-1">
+            <span role="status" aria-label="상대가 듣는 중" className="flex h-6 items-center gap-1">
               {[0, 1, 2].map((i) => (
                 <span key={i} className="size-1.5 animate-typing bg-ink-subtle" style={{ animationDelay: `${i * 160}ms` }} />
               ))}
@@ -117,7 +116,7 @@ export function FreeLineSlot({
           ) : null}
           {free.outcome !== "pending" && (
             <button type="button" onClick={() => (updateText(""), onReset())} className="-mx-1 mt-1 flex min-h-11 items-center px-1 text-meta text-ink-subtle underline underline-offset-4 hover:text-ink">
-              다시 말하기
+              다시 입력하기
             </button>
           )}
         </div>
@@ -125,7 +124,7 @@ export function FreeLineSlot({
     );
   }
 
-  // 쓰는 칸: 닫힌 칸이 그대로 한 줄짜리 입력칸이 된다. 번호·입력·말하기가 한 테두리 안에 붙어 하나의 물건으로 보이고,
+  // 쓰는 칸: 닫힌 칸이 그대로 한 줄짜리 입력칸이 된다. 번호·입력·제출이 한 테두리 안에 붙어 하나의 물건으로 보이고,
   // 말한 뒤에는 같은 줄에 같은 글꼴·크기로 내 말이 남는다. 포커스 표시는 안쪽 입력칸이 아니라 바깥 칸 전체에 둔다
   const ready = text.trim().length >= 2;
   return (
@@ -147,8 +146,8 @@ export function FreeLineSlot({
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="send"
-        aria-label="내 말로 해 보기: 떠올린 영어"
-        placeholder={lead ? "내 말로 해 보기" : "e.g. Break a leg!"}
+        aria-label="직접 입력하기: 떠올린 영어"
+        placeholder={lead ? "영어로 직접 입력하기" : "e.g. Break a leg!"}
         className="min-w-0 flex-1 bg-transparent px-3 py-2 font-line text-say leading-snug text-ink caret-ink outline-none placeholder:text-ink-subtle/60 focus-ring-off"
       />
       <button
@@ -156,7 +155,7 @@ export function FreeLineSlot({
         disabled={!ready}
         className={`shrink-0 border-l-2 border-fg px-4 font-label text-ui transition-colors ${ready ? "bg-pink text-ink-fixed active:translate-y-px" : "text-ink-subtle"}`}
       >
-        말하기
+        제출
       </button>
     </form>
   );

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mascot } from "@/features/mascot/mascot";
+import { SwitchTrack } from "@/features/scene/block-ui";
 import { FEATURES } from "./lean";
 import { FEATURE_LIST } from "@/features/scene/collections";
 import { setSnowOn, useSeason, useSnowOn } from "@/features/season/season";
@@ -85,7 +86,7 @@ function MenuDialog({ onClose }: { onClose: () => void }) {
                   className={`blk-btn block ${here ? "blk-strong" : ""}`}
                 >
                   <span className="blk flex items-start gap-3 bg-card-raised px-3 py-3 text-ink">
-                    <span aria-hidden className="grid size-6 shrink-0 place-items-center border-2 border-ink/20 font-label text-ui text-ink-muted">
+                    <span aria-hidden className="grid size-6 shrink-0 place-items-center border-2 border-line font-label text-ui text-ink-muted">
                       {i + 1}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -111,12 +112,10 @@ function SnowSwitch() {
   const on = useSnowOn();
   if (!FEATURE_LIST.some((f) => f.kind === "season" && f.decor === "snow" && season.states[f.slug] === "live")) return null;
   return (
-    <div className="mx-4 mb-8 flex items-center justify-between gap-3 border-t border-line/40 pt-4 text-ui">
+    <div className="mx-4 mb-8 flex items-center justify-between gap-3 border-t border-line pt-4 text-ui">
       <span id="snow-label">눈 효과</span>
       <button type="button" role="switch" aria-checked={on} aria-labelledby="snow-label" onClick={() => setSnowOn(!on)} className="grid min-h-11 place-items-center">
-        <span className={`flex h-6 w-11 items-center p-0.5 ${on ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-          <span className={`size-5 ${on ? "bg-ink" : "bg-fg"}`} />
-        </span>
+        <SwitchTrack on={on} />
       </button>
     </div>
   );

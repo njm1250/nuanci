@@ -22,7 +22,7 @@ import { useAccount } from "@/features/account/account";
 import { PartnerFace } from "@/features/stage/partner-face";
 import { useBubbleScale } from "@/features/stage/stage-px";
 import type { AccessoryId, StageSpec, Worn } from "@/features/stage/types";
-import { BlockButton, BlockLink, Panel } from "./block-ui";
+import { BlockButton, BlockLink, Expand, Panel, SwitchTrack } from "./block-ui";
 import { CORE_CHOICES, shuffleChoices } from "./choice-order";
 import { BEAT_AT, MochiCameo, PUNCH_AT, PUNCH_HOLD, PUNCH_SOUND_MS, Subtitle, type EndingStep } from "./ending";
 import { ImagineBubble } from "./imagine-bubble";
@@ -93,7 +93,7 @@ export function ScenePlayer(props: PlayerProps) {
 }
 
 // 장면 하나를 처음 질문부터 정리까지 진행하는 화면. 검수 미리보기에서는 이벤트를 보내지 않고 함정 유형을 보여준다
-// "내 말로 해 보기" 결과마다 Mochi의 한마디. 무엇이 일어났는지만 말하고 다음 할 일은 칸이 보여 준다
+// "직접 입력하기" 결과마다 Mochi의 한마디. 무엇이 일어났는지만 말하고 다음 할 일은 칸이 보여 준다
 // 통하지 않은 말의 해설을 도장보다 늦게 띄우는 시간. 그 사이 화면에는 상대의 반응과 "다시 말해 볼래?"만 남는다
 const WHY_DELAY = 3000;
 // 맞힌 사람에게 틀린 말을 집어 물을 때, 말풍선에 그대로 넣는 대사의 최대 길이
@@ -106,7 +106,7 @@ const FREE_MOCHI: Record<FreeLine["outcome"], (n: number) => string> = {
   reacted: () => "이렇게 들렸대!",
   off_topic: () => "그건 이 상황에서 할 말이 아닌 것 같은데?",
   too_far: () => "음… 그 말은 못 들은 걸로 할게",
-  failed: () => "어라, 잘 안 들렸어. 다시 말해 줄래?",
+  failed: () => "어라, 잘 안 들렸어. 다시 입력해 줄래?",
 };
 
 // 판정을 받은 "내 말"을 보기 하나로 만든다. 판정·도장 글·표정·속마음은 서버가 준 것이고, 해설 자리에는
@@ -283,7 +283,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     // 천천히 읽는 사람은 넘김 시간 자체를 늘려서 받쳐 준다(beatMs)
     setAutoPaused(false);
   };
-  // 데스크톱에서는 "바로 고르기"가 있던 자리에 보기가 올라온다. 버튼을 연달아 눌러 첫 보기가 골라지지 않게, 건너뛴 직후 잠깐은 고르기를 받지 않는다
+  // 데스크톱에서는 "바로 고르기"를 누르면 그 근처에 보기가 올라온다. 버튼을 연달아 눌러 보기가 골라지지 않게, 건너뛴 직후 잠깐은 고르기를 받지 않는다
   const pickAfter = useRef(0);
   const skipLead = () => {
     send({ type: "lead_finished", step, choiceId: "skipped" });
@@ -613,7 +613,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   useEffect(() => stampCard(), [cardRevealed, stageKey]);
   // 고르기 전, 마우스를 올리거나 키보드로 짚은 보기. 그 말을 무대의 내 생각 풍선에 미리 얹어서 오른쪽 보기와 왼쪽 무대가 한 동작으로 이어지게 한다
   const [tryId, setTryId] = useState<string | null>(null);
-  // "내 말로 해 보기": 지금 상황(base·followUp)에서 열었는지와 말한 결과. 다른 보기를 고르거나 상황이 바뀌면 보이지 않는다
+  // "직접 입력하기": 지금 상황(base·followUp)에서 열었는지와 말한 결과. 다른 보기를 고르거나 상황이 바뀌면 보이지 않는다
   const stepNow = later ? "followUp" : "base";
   const [freeOpenStep, setFreeOpenStep] = useState<string | null>(null);
   const [free, setFree] = useState<FreeLine | null>(null);
@@ -770,9 +770,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             {!choice && !wrapped && phase !== "transition" && (
               <button type="button" role="switch" aria-checked={showMeaning} onClick={() => setShowMeaning((v) => !v)} className="flex min-h-11 items-center gap-1.5 px-2 font-label text-ui text-fg">
                 뜻
-                <span aria-hidden className={`flex h-6 w-11 items-center p-0.5 transition-colors duration-fast ${showMeaning ? "justify-end bg-pink" : "justify-start bg-fg/20"}`}>
-                  <span className="size-5 bg-white" />
-                </span>
+                <SwitchTrack on={showMeaning} knob="white" />
               </button>
             )}
             <SoundToggle />
@@ -781,9 +779,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
 
         <div className="md:self-start md:pt-5">
           {/* 데스크톱은 상황 한 줄을 무대 바로 위에 둔다. 대사가 흐르는 동안 읽을 것(상황·대사·자막)이 전부 왼쪽에 있어야 눈이 오른쪽 칸과 무대를 오가지 않는다.
-              오른쪽 칸 맨 위 Mochi 한마디와 같은 높이에 놓여, 왼쪽은 "무슨 상황인지", 오른쪽은 "내가 할 일"로 나뉜다.
+              오른쪽 칸 맨 위 Mochi 한마디와 같은 높이(44px 칸)에 놓이고, 아래 무대와 오른쪽 첫 칸의 윗선도 같은 줄에 온다(Mochi 줄이 1px 더 높아 간격을 5px로 둔다). 왼쪽은 "무슨 상황인지", 오른쪽은 "내가 할 일"로 나뉜다.
               무대 띠(bg-ink) 안에 두면 글자가 흰색으로 바뀌어서 띠 밖에 둔다 */}
-          <p className="mb-2.5 hidden min-h-10 items-end text-body leading-snug text-fg-muted md:flex"><span><NowLast text={stageSituation.context} /></span></p>
+          <p className="mb-[5px] hidden min-h-11 items-end text-body leading-snug text-fg-muted md:flex"><span><NowLast text={stageSituation.context} /></span></p>
         <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
@@ -814,7 +812,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                         : (stageChoice?.motion ?? stageSituation.partnerIdle.motion),
                   partnerKey: fl ? 5000 + freeKey : stageKey,
                   talkKey: fl ? 5000 + freeKey : stageKey,
-                  // "내 말로 해 보기"로 말했으면 무대에서 내가 그 말을 하고, 상대가 상상한 반응(표정·속마음)으로 받는다
+                  // "직접 입력하기"로 말했으면 무대에서 내가 그 말을 하고, 상대가 상상한 반응(표정·속마음)으로 받는다
                   reaction: endingOn ? null : fl?.outcome === "reacted" ? (fl.expression ?? null) : (stageChoice?.expression ?? null),
                   meLine: beat ? (beat.who === "me" && beat.line !== "……" ? beat.line : undefined) : endingOn ? undefined : (fl?.line ?? stageChoice?.line),
                   partnerLine: beat
@@ -881,7 +879,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 <span
                   key={`burst-${stageKey}`}
                   aria-hidden
-                  className={`pointer-events-none absolute right-[7%] top-[9%] animate-burst font-poster text-display-sm leading-none text-outline-white ${burst.bad ? "text-rust" : "text-ink"}`}
+                  className={`pointer-events-none absolute right-[7%] top-[9%] animate-burst font-poster text-display-sm leading-none text-outline-white ${burst.bad ? "text-rust" : "text-ink-fixed"}`}
                   style={{ zoom: "var(--stage-px, 1)" }}
                 >
                   {burst.text}
@@ -902,7 +900,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
         <section
           ref={scroller}
           onClick={leading ? nextBeat : undefined}
-          className={`scroll-area relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-1 md:pt-6 md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
+          className={`scroll-area relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-1 md:pt-5 md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
         >
           {phase === "transition" && timeCue ? (
             <p key="time" className="animate-rise pt-6 text-center font-poster text-display-sm text-fg">
@@ -1003,12 +1001,11 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 </MochiAsk>
                 {leading ? (
                   <>
-                    <BlockButton onClick={skipLead} className="mt-2 w-full" faceClassName="py-3 text-center text-body font-bold">
-                      바로 고르기
-                    </BlockButton>
                     {/* 데스크톱에서 대사가 흐르는 동안 오른쪽 칸이 비어 보이지 않게, 이 장면의 상대를 이름표처럼 보여 준다.
                         제목은 머리줄에 이미 있어 다시 쓰지 않고, 몇 번째 대사인지는 칸 막대로, 넘기는 키는 버튼 안에 붙인다 */}
-                    <Panel className="mt-4">
+                    {/* 대사가 흐르는 동안 이 칸의 주인공은 지금 말하는 상대다. 이름표를 먼저 두고, 건너뛰기(바로 고르기)는 그 아래 보조 버튼으로 낮춘다.
+                        오른쪽 칸의 상자 사이는 보기 목록과 같은 10px로 맞춘다 */}
+                    <Panel className="mt-2">
                       <div className="flex items-center gap-3.5 p-3.5 text-ink">
                         <span className="grid size-16 shrink-0 place-items-end justify-center overflow-hidden border-2 border-ink bg-stage-sky">
                           <PartnerFace partner={spec.partner} expression={stageSituation.partnerIdle.expression} size={56} />
@@ -1023,20 +1020,23 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2 border-t-2 border-ink/10 py-1 pl-3.5 pr-2 text-ink">
+                      <div className="flex items-center justify-between gap-2 border-t border-line py-1 pl-3.5 pr-2 text-ink">
                         <span role="img" aria-label={`대사 ${Math.min(leadIdx + 1, lead.length)} / ${lead.length}`} className="flex items-center gap-1">
                           {lead.map((_, i) => (
-                            <span key={i} className={`h-2 w-4 ${i <= leadIdx ? "bg-ink" : "border-2 border-ink/25"}`} />
+                            <span key={i} className={`h-2 w-4 ${i <= leadIdx ? "bg-ink" : "border-2 border-line"}`} />
                           ))}
                         </span>
                         <div className="flex items-center gap-1">
                           <button type="button" onClick={nextBeat} className="flex min-h-11 shrink-0 items-center gap-2 px-1.5 font-label text-ui hover:underline hover:underline-offset-4">
                             다음 줄
-                            <kbd className="hidden border-2 border-ink/25 px-1 font-label text-meta leading-tight text-ink-subtle md:inline">Space</kbd>
+                            <kbd className="hidden border-2 border-line px-1 font-label text-meta leading-tight text-ink-subtle md:inline">Space</kbd>
                           </button>
                         </div>
                       </div>
                     </Panel>
+                    <BlockButton onClick={skipLead} className="mt-2.5 w-full" faceClassName="py-2.5 text-center font-label text-ui">
+                      바로 고르기
+                    </BlockButton>
                   </>
                 ) : (
                   <>
@@ -1044,31 +1044,29 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                     {/* 칩 줄 자리는 고르는 순간부터 잡아 두고(반응 전엔 보이지 않음), 반응이 뜰 때 그 자리에 나타난다. 반응 순간 카드가 밀려 내려가면 읽던 곳을 놓쳤다 */}
                     {choice && (
                       // 모바일은 결과가 뜨면 Mochi의 '다른 말도 해 볼래? 1/4' 대신 이 줄 하나가 비교를 맡는다(칩이 이미 다음 탭을 권하고, 1/4은 맞힌 개수처럼 읽혔다)
-                      <div role="group" aria-label="다른 보기 반응 바로 보기" aria-hidden={!settled || undefined} className={`mt-3 flex items-center gap-1.5 md:hidden ${settled ? "animate-fade" : "invisible"}`}>
-                        <span className="shrink-0 pr-1 text-meta text-fg-subtle">{unresolved ? "다시 말하기" : "다른 표현"}</span>
-                        {shown.map((c, i) => {
-                          const active = c.id === choice.id;
-                          const seen = heardIds.includes(c.id);
-                          return (
-                            <button
-                              key={`chip-${c.id}`}
-                              type="button"
-                              onClick={() => play(c)}
-                              aria-label={`${i + 1}번 보기: ${c.line}`}
-                              aria-current={active ? "true" : undefined}
-                              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 border-2 border-ink font-label text-ui transition-colors duration-fast ${
-                                active ? "bg-ink text-white" : "bg-card-raised text-ink"
-                              }`}
-                            >
-                              <span>{i + 1}</span>
-                              {seen ? (
-                                <span aria-hidden className={`size-2 border border-ink ${VERDICTS[c.verdict].color}`} />
-                              ) : (
-                                <span aria-hidden className="text-meta text-ink-subtle">?</span>
-                              )}
-                            </button>
-                          );
-                        })}
+                      // 번호와 물음표만 있는 네모 칸은 무엇을 누르는지 몰랐다. 보기 문장 그대로 칩으로 두고, 들어 본 말에는 판정 색 칸을 붙인다.
+                      // 문장이 길면 칩 안에서 줄이고, 칩 줄은 옆으로 넘긴다
+                      <div role="group" aria-label="다른 보기 반응 바로 보기" aria-hidden={!settled || undefined} className={`mt-3 md:hidden ${settled ? "animate-fade" : "invisible"}`}>
+                        <p className="text-meta text-fg-subtle">{unresolved ? "다른 말로 다시 해 보기" : "다른 말은 어떻게 들릴까"}</p>
+                        <div className="-mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+                          {shown.map((c, i) => {
+                            const active = c.id === choice.id;
+                            const seen = heardIds.includes(c.id);
+                            return (
+                              <button
+                                key={`chip-${c.id}`}
+                                type="button"
+                                onClick={() => play(c)}
+                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? ", 들어 봄" : ""}`}
+                                aria-current={active ? "true" : undefined}
+                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center gap-2 border-2 border-ink px-3 transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
+                              >
+                                <span aria-hidden className={`size-2.5 shrink-0 border-2 ${active ? "border-white" : "border-ink"} ${seen ? VERDICTS[c.verdict].color : ""}`} />
+                                <span className="truncate font-line text-ui">{c.line}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                     <ul className="mt-2 space-y-2.5">
@@ -1113,10 +1111,11 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     한 줄에 섞으면 좁은 폰에서 "왜 그런지 더 보기"가 두 줄로 꺾인다 */}
                                 {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                 {cardRevealed && (
-                                <span className="mt-3.5 block animate-fade border-t border-ink/10 pl-9">
+                                <span className="mt-3.5 block animate-fade border-t border-line pl-9">
                                   {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
-                                  {cardRevealed && detailOpen && (
-                                    <span className="mt-3 block animate-fade text-ui leading-[1.6] text-ink-muted">
+                                  {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
+                                  <Expand as="span" open={cardRevealed && detailOpen}>
+                                    <span className="block pt-3 text-ui leading-[1.6] text-ink-muted">
                                       {c.says && (
                                         <span className="mb-2 block">
                                           <span className="text-meta text-ink-subtle">상대 말 </span>
@@ -1127,7 +1126,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       {c.stakes && <span className="mt-2 block"><StakesNote stakes={c.stakes} /></span>}
                                       {(isFriend(c) || (shareOf(c) ?? 0) > 0) && <PickMeta mine={c.id === pickedId} friend={isFriend(c)} share={shareOf(c)} className="mt-2" />}
                                     </span>
-                                  )}
+                                  </Expand>
                                   <span className="flex items-center justify-between gap-3">
                                     {/* 펼칠 해설이 없는 보기("내 말")에는 더 보기를 두지 않는다. 오른쪽 문제 내기 자리는 그대로 둔다 */}
                                     {c.detail || c.says ? (
@@ -1136,7 +1135,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       disabled={!cardRevealed}
                                       onClick={() => setDetailOpen((v) => !v)}
                                       aria-expanded={detailOpen}
-                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-subtle underline decoration-ink/25 underline-offset-4 hover:text-ink hover:decoration-ink"
+                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink"
                                     >
                                       {detailOpen ? "접기" : "왜 그런지 더 보기"}
                                       <Caret open={detailOpen} />
@@ -1149,7 +1148,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       <button
                                         type="button"
                                         onClick={() => share("card")}
-                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink"
+                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
                                         <Arrow />
@@ -1196,7 +1195,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
         </section>
 
         {(choice || leading || (phase === "transition" && !timeCue)) && (
-          <footer className={`relative shrink-0 border-t border-line/40 bg-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 md:col-start-2 md:row-start-3 md:mt-auto md:px-1 md:pb-8 ${leading ? "md:hidden" : ""}`}>
+          <footer className={`relative shrink-0 border-t border-line bg-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 md:col-start-2 md:row-start-3 md:mt-auto md:px-1 md:pb-8 ${leading ? "md:hidden" : ""}`}>
             {/* 대사가 저절로 넘어간다는 걸 알 수 있게 위 테두리를 남은 시간만큼 채운다 */}
             {beat && !reduced && !autoPaused && (
               <span

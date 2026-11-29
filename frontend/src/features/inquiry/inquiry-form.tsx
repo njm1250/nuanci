@@ -100,7 +100,7 @@ function InquiryDialog({ dialog, kind, setKind }: { dialog: React.RefObject<HTML
                     role="radio"
                     aria-checked={kind === k.id}
                     onClick={() => setKind(k.id)}
-                    className={`blk min-h-11 px-1 font-label text-ui ${kind === k.id ? "bg-ink text-fg" : "bg-card-raised text-ink ring-2 ring-inset ring-ink/15"}`}
+                    className={`blk min-h-11 px-1 font-label text-ui ${kind === k.id ? "bg-ink text-fg" : "bg-card-raised text-ink ring-2 ring-inset ring-ink-subtle"}`}
                   >
                     {k.label}
                   </button>
@@ -108,7 +108,7 @@ function InquiryDialog({ dialog, kind, setKind }: { dialog: React.RefObject<HTML
               </div>
 
               <label className="mt-4 block">
-                <span className="sr-only">내용</span>
+                <span className="sr-only">내용 (보던 화면 주소가 함께 전달돼요)</span>
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
@@ -116,25 +116,29 @@ function InquiryDialog({ dialog, kind, setKind }: { dialog: React.RefObject<HTML
                   maxLength={2000}
                   rows={5}
                   required
-                  className="blk block w-full resize-none bg-card-raised px-3 py-2.5 ring-2 ring-inset ring-ink/15 text-body leading-relaxed text-ink placeholder:text-ink-subtle"
+                  className="blk block w-full resize-none bg-card-raised px-3 py-2.5 ring-2 ring-inset ring-ink-subtle text-body leading-relaxed text-ink placeholder:text-ink-subtle"
                 />
               </label>
 
               <label className="mt-3 block">
                 <span className="text-note text-ink-muted">답장 받을 이메일 (선택)</span>
+                {/* 연락처를 받는 이유와 보관 기간은 받는 칸에 바로 붙인다. 제출 버튼 아래 긴 설명 줄은 읽히지 않았다 */}
                 <input
                   type="email"
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   maxLength={200}
                   autoComplete="email"
-                  className="blk mt-1 block min-h-11 w-full bg-card-raised px-3 text-body text-ink ring-2 ring-inset ring-ink/15"
+                  placeholder="답장에만 쓰고 1년 안에 지워요"
+                  aria-description="남긴 이메일은 답장에만 쓰고, 답변을 마친 뒤 1년 안에 지워요"
+                  className="blk mt-1 block min-h-11 w-full bg-card-raised px-3 text-body text-ink ring-2 ring-inset ring-ink-subtle"
                 />
               </label>
 
               {status === "failed" && <p className="mt-3 text-note text-rust">보내지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
               {status === "limited" && <p className="mt-3 text-note text-rust">잠깐 사이에 많이 보냈어요. 10분 뒤 다시 보내 주세요.</p>}
 
+              <p role="status" className="sr-only">{status === "sending" ? "보내는 중" : ""}</p>
               <div className="mt-5 flex gap-2">
                 <BlockButton label onClick={close} className="flex-1">
                   닫기
@@ -143,7 +147,6 @@ function InquiryDialog({ dialog, kind, setKind }: { dialog: React.RefObject<HTML
                   {status === "sending" ? "보내는 중…" : "보내기"}
                 </BlockButton>
               </div>
-              <p className="mt-3 text-meta leading-relaxed text-ink-subtle">보던 화면 주소가 함께 전달돼요. 남긴 연락처는 답장에만 쓰고, 답변을 마친 뒤 1년 안에 지워요.</p>
             </form>
           )}
         </div>

@@ -63,7 +63,8 @@ export default async function Home() {
       />
       {/* 머리줄과 푸터 사이 전부가 이 화면의 본문이다. 스크린 리더가 "본문으로 건너뛰기"로 바로 올 수 있게 main 하나로 감싼다 */}
       <main className="flex flex-col">
-      <div className="relative mx-auto w-full max-w-[1440px] px-4 pb-6 pt-3 md:px-8 min-[960px]:pb-6 returning:max-w-[1080px] returning:pb-0 returning:pt-6 lg:returning:max-w-[1200px]">
+      <div className="relative mx-auto w-full max-w-[1440px] px-4 pb-6 pt-3 md:px-8 min-[960px]:pb-6 returning:max-w-[1080px] returning:pb-0 returning:pt-8 lg:returning:max-w-[1200px]">
+        {/* 다시 온 사람에게 이 제목은 바로 아래 '이어서 할 장면'의 머리다. 머리줄과는 띄우고(32px) 아래 카드와는 붙여(12px) 한 묶음으로 읽히게 한다 */}
         <h1 className="poster-home font-poster text-fg returning:text-say returning:leading-none md:returning:text-display-sm">
           <span className="poster-rise block min-[960px]:inline-block returning:inline">내 영어,</span>{" "}
           <span className="poster-rise block [animation-delay:90ms] min-[960px]:inline-block returning:inline">어떻게 들릴까?</span>
@@ -81,7 +82,7 @@ export default async function Home() {
       </div>
 
       {/* 종이 면과 검은 무대 사이에 장면 제목이 필름 띠처럼 흐른다. 어떤 이야기들이 있는지 읽지 않아도 지나가며 보인다 */}
-      <div aria-hidden className="overflow-hidden border-b border-fg/15 bg-ink py-2.5 returning:hidden">
+      <div aria-hidden className="overflow-hidden border-b border-line bg-ink py-2.5 returning:hidden">
         <div className="ticker flex w-max whitespace-nowrap font-label text-ui text-white/70">
           {/* 끊김 없이 돌리려고 같은 줄을 두 번 놓는다. 두 번째 줄은 글자를 data-t에 두고 CSS로만 그려서,
               HTML 본문에는 장면 제목이 한 번만 들어간다(검색엔진·AI가 페이지 글을 읽을 때 목록이 두 번 잡히지 않게) */}
@@ -124,7 +125,7 @@ export default async function Home() {
             </HeroAsk>
           </div>
 
-          <CtaBar className="order-4 sticky bottom-0 z-10 max-w-none border-t border-fg/20 bg-ink px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 min-[960px]:static min-[960px]:col-start-2 min-[960px]:row-start-2 min-[960px]:max-w-[440px] min-[960px]:self-start min-[960px]:border-0 min-[960px]:px-0 min-[960px]:pb-0 min-[960px]:pt-6">
+          <CtaBar className="order-4 sticky bottom-0 z-10 max-w-none border-t border-line bg-ink px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 min-[960px]:static min-[960px]:col-start-2 min-[960px]:row-start-2 min-[960px]:max-w-[440px] min-[960px]:self-start min-[960px]:border-0 min-[960px]:px-0 min-[960px]:pb-0 min-[960px]:pt-6">
             <LandingCta scenes={shelf} />
           </CtaBar>
         </div>

@@ -431,14 +431,14 @@ export function PixelStage({
             {think ? (
               <ThinkCloud
                 ref={(el) => void (slots.current[who].bubble = el)}
-                className="absolute bottom-[12px] w-max max-w-[14rem] px-3.5 py-3 font-stage text-note leading-snug break-keep text-ink-fixed"
+                className="absolute bottom-[12px] w-max max-w-[14rem] px-3.5 py-3 font-stage text-stage leading-snug break-keep text-ink-fixed"
               >
                 {text}
               </ThinkCloud>
             ) : (
               <div
                 ref={(el) => void (slots.current[who].bubble = el)}
-                className="blk absolute bottom-[9px] w-max max-w-[13rem] bg-white px-2.5 py-1.5 font-stage text-note leading-snug break-keep text-ink"
+                className="blk absolute bottom-[9px] w-max max-w-[13rem] bg-white px-2.5 py-1.5 font-stage text-stage leading-snug break-keep text-ink"
               >
                 {text}
               </div>

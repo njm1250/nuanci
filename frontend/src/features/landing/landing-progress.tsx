@@ -312,7 +312,7 @@ function LockedSceneRow({
 
 export const SCENE_ROWS_CLASS =
   "stagger mt-3 grid grid-cols-1 border-t-2 border-fg md:grid-cols-2 md:gap-x-8 lg:grid-cols-3";
-export const SCENE_ROW_ITEM_CLASS = "list-row-lazy border-b border-line/40";
+export const SCENE_ROW_ITEM_CLASS = "list-row-lazy border-b border-line";
 
 type Progress = ReturnType<typeof blockProgress<ShelfScene>>;
 
@@ -442,7 +442,7 @@ export function FeaturedScene({
               {scene.title}
             </span>
             {/* 누구와는 그림 위 말풍선이 말해 주므로 여기는 장소와 때만. 지도 핀이 장소라는 걸 알려 줘서 "동네 공원 · 오후"가 명사 더미로 읽히지 않는다 */}
-            <span className="mt-1.5 flex items-center gap-1.5 text-note leading-[1.4] text-ink-subtle md:mt-3">
+            <span className="mt-1.5 flex items-center gap-1.5 text-ui leading-[1.4] text-ink-subtle md:mt-3">
               <MapPin />
               {scene.place}
             </span>
@@ -623,7 +623,7 @@ export function SceneShelf({
   return (
     // 데스크톱은 왼쪽 넓은 칸에 할 장면을, 오른쪽 좁은 칸에 진행도·복습·바로 가기를 둔다.
     // 모바일은 할 장면을 먼저 두고 진행도와 목표는 그 아래로 내린다. 다시 온 사람이 하러 온 일이 상태 칸 뒤로 밀리지 않게 한다
-    <section className="flex animate-fade flex-col px-4 pb-2 pt-7 md:px-0 md:pb-6 md:pt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
+    <section className="flex animate-fade flex-col px-4 pb-2 pt-3 md:px-0 md:pb-6 md:pt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
       <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
         {/* 모바일에서는 제목이 장면 카드 바로 위에 온다. 데스크톱은 오른쪽 진행도 칸의 제목이 같은 말을 한다 */}
         <h2 className="mb-2 text-body font-bold lg:hidden">{upNext.length > 0 ? "이어서 할 장면" : "모든 장면을 다 해 봤어요"}</h2>
@@ -693,7 +693,7 @@ export function SceneShelf({
         {FEATURES.review && reviewAfter && <ReviewToday className="order-3 mt-8 lg:mt-0" />}
         <div className="order-5">
         <div className="blk-frame blk-strong mt-6 lg:mt-0">
-            <ul className="blk divide-y-2 divide-ink/10 bg-card-raised text-ink">
+            <ul className="blk divide-y-2 divide-line bg-card-raised text-ink">
               <li>
                 <Link
                   href="/expressions"
@@ -743,7 +743,7 @@ function ViewSwitch({ view }: { view: "group" | "order" }) {
     <div
       role="radiogroup"
       aria-label="보기 방식"
-      className="flex border-2 border-fg-subtle/40"
+      className="flex border-2 border-line"
     >
       {options.map((o) => (
         <button
@@ -980,7 +980,7 @@ export function SceneGrid({ scenes }: { scenes: ShelfScene[] }) {
                 type="button"
                 onClick={() => setOnly(label)}
                 aria-pressed={only === label}
-                className={`min-h-9 shrink-0 whitespace-nowrap border-2 px-3 font-label text-ui ${only === label ? "border-fg bg-fg text-page" : "border-fg-subtle/40 text-fg-muted"}`}
+                className={`min-h-9 shrink-0 whitespace-nowrap border-2 px-3 font-label text-ui ${only === label ? "border-fg bg-fg text-page" : "border-line text-fg-muted"}`}
               >
                 {label ?? "전체"}
               </button>

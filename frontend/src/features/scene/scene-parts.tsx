@@ -69,7 +69,7 @@ export function MochiAsk({ children, className = "", cheer = 0, cheerTwice = fal
   return (
     <div className={`flex items-end gap-2 ${className}`}>
       {/* 누르면 제자리에서 콩 뛴다. 그냥 장식이지만 눌러 보는 사람에게 작은 대답이 된다 */}
-      <button type="button" aria-label="Mochi 쓰다듬기" onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="-m-1 shrink-0 p-1">
+      <button type="button" aria-label="Mochi 쓰다듬기" onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="-m-1 grid min-h-11 min-w-11 shrink-0 items-end justify-items-center p-1">
         <Mascot key={hop} scale={2} className={`origin-bottom ${hop ? (cheerTwice ? "animate-mochi-hop-twice" : "animate-mochi-hop") : ""}`} />
       </button>
       <div className="blk-frame-sm mb-2 min-w-0">
@@ -92,7 +92,7 @@ export function Caret({ open }: { open: boolean }) {
 // retry: 아직 통하는 말을 못 찾은 동안에는 나머지 보기가 '구경할 반응'이 아니라 '다시 할 말'이다
 export function HiddenReaction({ retry = false }: { retry?: boolean }) {
   return (
-    <span className="mt-1.5 flex items-center gap-2 text-note leading-snug text-ink-subtle">
+    <span className="mt-1.5 flex items-center gap-2 text-ui leading-snug text-ink-subtle">
       <span className="grid size-[18px] shrink-0 place-items-center border-2 border-ink-subtle font-label text-ui leading-none">?</span>
       {retry ? "이렇게 말해 보기" : "반응 보기"}
     </span>
@@ -175,7 +175,7 @@ export function ResultBody({
         <span className="flex items-start justify-between gap-2">
           <span className="min-w-0 flex-1">
             <span className="block font-line text-say leading-snug">{choice.line}</span>
-            {showMeaning && choice.meaning && <span className="mt-0.5 block text-note text-ink-subtle">{choice.meaning}</span>}
+            {showMeaning && choice.meaning && <span className="mt-0.5 block text-ui text-ink-subtle">{choice.meaning}</span>}
           </span>
           {showTrap && (
             <span className="shrink-0 pt-1">
@@ -185,13 +185,13 @@ export function ResultBody({
         </span>
         {/* 반응을 기다리는 동안 카드가 비어 보이지 않게, 무대에서 일어나는 일을 카드에도 차례로 적는다: 듣는 중 → 상대가 한 영어 → (속마음과 도장) */}
         {active && waiting && (
-          <span className="mt-2 flex items-center gap-2 text-note text-ink-subtle">
+          <span className="mt-2 flex items-center gap-2 text-ui text-ink-subtle">
             <span className="shrink-0">{`${partnerName || "상대"} 듣는 중`}</span>
             <WaitDots reduced={reduced} />
           </span>
         )}
         {active ? null : revealed ? (
-          <span key={verdictKey} className="mt-1 flex items-start gap-2 text-note leading-[1.5] text-ink-muted">
+          <span key={verdictKey} className="mt-1 flex items-start gap-2 text-ui leading-[1.5] text-ink-muted">
             <span className="mt-px">
               <ReactionFace expression={choice.expression} size={18} />
             </span>
@@ -236,7 +236,7 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
         <BoldQuoted text={text} />
       </span>
       {!shown && (
-        <button type="button" onClick={() => setReady(true)} className="absolute inset-0 flex items-start gap-2 text-left text-note text-ink-subtle">
+        <button type="button" onClick={() => setReady(true)} className="absolute inset-0 flex items-start gap-2 text-left text-ui text-ink-subtle">
           <span className="shrink-0">왜 그렇게 들렸냐면</span>
           <span className="mt-2">
             <WaitDots reduced={reduced} />
@@ -251,7 +251,7 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
 export function PickMeta({ mine, friend = false, share, className = "" }: { mine: boolean; friend?: boolean; share?: number; className?: string }) {
   return (
     <span className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta tabular-nums text-ink-subtle ${className}`}>
-      {mine && <span className="border border-ink/25 px-1 py-px font-semibold text-ink-muted">내 선택</span>}
+      {mine && <span className="border border-line px-1 py-px font-semibold text-ink-muted">내 선택</span>}
       {friend && <span className="border border-ink px-1 py-px font-semibold text-ink">친구 선택</span>}
       {/* 0%는 새로 넣어 아직 아무도 못 본 보기일 수 있어서 적지 않는다 */}
       {share !== undefined && share > 0 && <span>첫 답으로 {share}%가 골랐어요</span>}

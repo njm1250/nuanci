@@ -28,7 +28,7 @@ export function XmasBanner({ scenes, next, done, className = "" }: { scenes: She
           <span className="grid grid-cols-3 gap-2 md:grid-cols-2 md:gap-3">
             <SceneThumb stage={target.stage} className="aspect-[4/3] w-full border-2 border-fg md:col-span-2 md:aspect-[16/9]" />
             {shown.map((s) => (
-              <SceneThumb key={s.id} stage={s.stage} className="aspect-[4/3] w-full border-2 border-fg/60" />
+              <SceneThumb key={s.id} stage={s.stage} className="aspect-[4/3] w-full border-2 border-line" />
             ))}
           </span>
         </span>
