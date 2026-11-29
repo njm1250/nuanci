@@ -1,7 +1,7 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RootState, useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import type { CastId, Placement, PropId, Worn } from "./types";
@@ -16,9 +16,17 @@ type SpriteMeta = {
   bottom: number;
   idle: { frames: number[]; fps: number };
   expressions: Partial<Record<Expression, number>>;
-  motions: Partial<Record<Motion, { frames: number[]; fps: number; loop: boolean }>>;
+  // durations: 칸마다 보여 줄 시간(ms). 첫 칸(준비)과 마지막 칸(멈춤)을 조금 길게 둬서 같은 간격으로 넘기는 것보다 부드럽다. 없으면 fps로 넘긴다
+  motions: Partial<Record<Motion, { frames: number[]; fps: number; loop: boolean; durations?: number[] }>>;
+  // 칸마다 앞손 위치 [x, 줄]. 소품을 이 손에 쥐어 주고, 손 둘레를 소품 위에 한 번 더 그려 쥔 것처럼 보이게 한다
+  hands?: ([number, number] | null)[];
+  // 숨쉬기 칸 번호 → 눈 감은 칸(깜빡임), 숨쉬기 칸 번호 → [입 벌린 칸, 입 조금 벌린 칸](말하기). 몸은 숨쉬기 칸 그대로다
+  blink?: Record<string, number>;
+  talk?: Record<string, [number, number]>;
   // 칸마다 머리 기준점 [정수리 줄, 머리 가운데 x]. 주인공 시트에만 있고, 꾸미기 아이템을 얹을 때 쓴다
   anchors?: ([number, number] | null)[];
+  // 앉은 자세 시트의 엉덩이 점 [x, 허벅지 아랫면 줄]. 배경 그림의 좌석 점에 겹쳐 앉힌다
+  hip?: [number, number];
 };
 
 // 꾸미기 아이템 그림(public/sprites/wear.png)과 머리 기준점에서의 자리.
@@ -26,23 +34,32 @@ type SpriteMeta = {
 type WearMeta = {
   width: number;
   height: number;
-  items: Record<string, { x: number; y: number; w: number; h: number; place: "top" | "center" | "below"; dy: number; dx: number }>;
+  // colors: 받을 때 고른 색(#hex)마다 같은 크기로 다시 칠한 그림의 자리
+  items: Record<string, { x: number; y: number; w: number; h: number; place: "top" | "center" | "below"; dy: number; dx: number; colors?: Record<string, { x: number; y: number; w: number; h: number }> }>;
 };
+
+// 도트 그림 파일은 저장소에 두지 않고(콘텐츠 비공개 원칙) 음성과 같은 CDN의 /sprites 아래에 올린다. 로컬 개발은 public/sprites에서 읽는다.
+// 그림을 다시 올리면 SPRITE_VERSION을 바꿔 브라우저·CDN 캐시를 비켜 간다
+const SPRITE_VERSION = "20261130";
+export const sprite = (path: string) => `${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/${path}?v=${SPRITE_VERSION}`;
 
 const KEY = "nuanci.sprites";
 const subscribe = (on: () => void) => {
   window.addEventListener("storage", on);
   return () => window.removeEventListener("storage", on);
 };
+// 주소에 ?sprites=1(또는 0)을 붙여 열면 그 값을 기기에 기억한다. 시험 중에 콘솔 없이 켜고 끄려고 둔다
 const readOn = () => {
   try {
-    return localStorage.getItem(KEY) === "1";
+    const asked = new URLSearchParams(location.search).get("sprites");
+    if (asked === "1" || asked === "0") localStorage.setItem(KEY, asked);
+    return localStorage.getItem(KEY) !== "0";
   } catch {
     return false;
   }
 };
 
-// 도트 캐릭터로 그릴지. 아직 시험 중이라 기기에 nuanci.sprites=1 을 둔 사람에게만 켠다
+// 도트 캐릭터로 그릴지. 기본으로 켜고, 주소에 ?sprites=0 을 붙여 연 기기만 예전 3D 인물로 그린다
 export function useSpritesOn() {
   return useSyncExternalStore(subscribe, readOn, () => false);
 }
@@ -53,11 +70,11 @@ function loadSprite(name: string) {
   let p = cache.get(name);
   if (!p) {
     p = Promise.all([
-      fetch(`/sprites/${name}.json`).then((r) => {
+      fetch(sprite(`${name}.json`)).then((r) => {
         if (!r.ok) throw new Error(name);
         return r.json() as Promise<SpriteMeta>;
       }),
-      new THREE.TextureLoader().loadAsync(`/sprites/${name}.png`),
+      new THREE.TextureLoader().loadAsync(sprite(`${name}.png`)),
     ]).then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
       texture.minFilter = THREE.NearestFilter;
@@ -75,11 +92,11 @@ type PropsMeta = { width: number; height: number; props: Partial<Record<PropId, 
 let propsSheet: Promise<{ meta: PropsMeta; texture: THREE.Texture } | null> | null = null;
 function loadProps() {
   propsSheet ??= Promise.all([
-    fetch("/sprites/props.json").then((r) => {
+    fetch(sprite("props.json")).then((r) => {
       if (!r.ok) throw new Error("props");
       return r.json() as Promise<PropsMeta>;
     }),
-    new THREE.TextureLoader().loadAsync("/sprites/props.png"),
+    new THREE.TextureLoader().loadAsync(sprite("props.png")),
   ])
     .then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
@@ -95,11 +112,11 @@ function loadProps() {
 let wearSheet: Promise<{ meta: WearMeta; texture: THREE.Texture } | null> | null = null;
 function loadWear() {
   wearSheet ??= Promise.all([
-    fetch("/sprites/wear.json").then((r) => {
+    fetch(sprite("wear.json")).then((r) => {
       if (!r.ok) throw new Error("wear");
       return r.json() as Promise<WearMeta>;
     }),
-    new THREE.TextureLoader().loadAsync("/sprites/wear.png"),
+    new THREE.TextureLoader().loadAsync(sprite("wear.png")),
   ])
     .then(([meta, texture]) => {
       texture.magFilter = THREE.NearestFilter;
@@ -113,6 +130,23 @@ function loadWear() {
 }
 
 // 칸 번호를 시트 안의 위치(텍스처 offset)로 바꾼다. 위쪽 줄이 텍스처 좌표로는 위(1)에 있다
+// 소품을 쥔 손 덮개의 크기(칸)
+const HAND_W = 6;
+const HAND_H = 7;
+
+// 동작이 시작된 뒤 지난 시간(ms)에 보여 줄 칸 번호. 끝난 한 번짜리 동작이면 null(표정·숨쉬기로 돌아간다)
+function frameAt(m: { frames: number[]; fps: number; loop: boolean; durations?: number[] }, ms: number): number | null {
+  const d = m.durations ?? m.frames.map(() => 1000 / m.fps);
+  const total = d.reduce((a, b) => a + b, 0);
+  if (!m.loop && ms >= total) return null;
+  let t = m.loop ? ms % total : ms;
+  for (let i = 0; i < d.length; i++) {
+    if (t < d[i]) return i;
+    t -= d[i];
+  }
+  return d.length - 1;
+}
+
 function setCell(texture: THREE.Texture, meta: SpriteMeta, index: number) {
   const rows = Math.ceil(meta.count / meta.cols);
   texture.offset.set((index % meta.cols) / meta.cols, 1 - (Math.floor(index / meta.cols) + 1) / rows);
@@ -132,6 +166,10 @@ export function SpriteFigure({
   fallback,
   prop,
   wear,
+  flatFloor = false,
+  plate,
+  talkKey = 0,
+  talkFor = 0,
 }: {
   id: CastId;
   placement: Placement;
@@ -148,30 +186,49 @@ export function SpriteFigure({
   prop?: PropId;
   // 주인공이 쓴 꾸미기 아이템. 머리 모양 아이템은 그림이 없어 그리지 않는다
   wear?: Worn[];
+  // 세트 배경을 그림 한 장으로 그릴 때. 그림자를 발밑에 붙인다
+  flatFloor?: boolean;
+  // 배경 그림의 설명. 주면 가로 자리를 세계 좌표 대신 그림 칸 수(ppu)로 잡아 그림 속 의자·문과 맞추고,
+  // 앉을 때 그림에 좌석 점이 있으면 엉덩이 점을 그 좌석에 겹친다
+  plate?: PlateMeta;
+  // 말하기: talkKey가 바뀐 뒤 talkFor초 동안 입을 여닫는다(3D 인물과 같은 값)
+  talkKey?: number;
+  talkFor?: number;
 }) {
   const sit = placement.posture === "sit";
   const name = sit ? `${id}-sit` : id;
+  const tint = useTint(plate?.tint);
   const [missing, setMissing] = useState<string | null>(null);
   const [sprite, setSprite] = useState<{ meta: SpriteMeta; texture: THREE.Texture } | null>(null);
   // 칸을 바꿀 때마다 텍스처 offset을 고쳐 쓴다. 상태 값은 고칠 수 없어서 같은 텍스처를 ref로도 들고 있는다
   const tex = useRef<THREE.Texture | null>(null);
+  // 손 덮개: 소품을 쥔 손 둘레(가로 HAND_W, 세로 HAND_H칸)만 같은 시트에서 한 번 더 잘라 소품 위에 그린다
+  const [handTex, setHandTex] = useState<THREE.Texture | null>(null);
   useEffect(() => {
     let alive = true;
     let texture: THREE.Texture | null = null;
+    let hand: THREE.Texture | null = null;
     loadSprite(name).then((s) => {
       if (!alive) return;
       if (!s) return setMissing(name);
+      const rows = Math.ceil(s.meta.count / s.meta.cols);
       texture = s.texture.clone();
-      texture.repeat.set(1 / s.meta.cols, 1 / Math.ceil(s.meta.count / s.meta.cols));
+      texture.repeat.set(1 / s.meta.cols, 1 / rows);
       texture.needsUpdate = true;
       tex.current = texture;
+      hand = s.texture.clone();
+      hand.repeat.set(HAND_W / (s.meta.cols * s.meta.cell), HAND_H / (rows * s.meta.cell));
+      hand.needsUpdate = true;
       setSprite({ meta: s.meta, texture });
+      setHandTex(hand);
     });
     return () => {
       alive = false;
       texture?.dispose();
+      hand?.dispose();
     };
   }, [name]);
+  const handMesh = useRef<THREE.Mesh>(null);
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
   const propTex = useRef<THREE.Texture | null>(null);
@@ -192,7 +249,8 @@ export function SpriteFigure({
   }, []);
   const propMesh = useRef<THREE.Mesh>(null);
   const [worn, setWorn] = useState<{ meta: WearMeta; textures: Record<string, THREE.Texture> } | null>(null);
-  const wearIds = (wear ?? []).map((w) => w.id).join(",");
+  // 아이템 id와 고른 색을 함께 키로 쓴다. 색을 바꾸면 그 색으로 칠한 그림으로 다시 자른다
+  const wearIds = (wear ?? []).map((w) => `${w.id}:${w.color?.toLowerCase() ?? ""}`).join(",");
   useEffect(() => {
     let alive = true;
     const made: THREE.Texture[] = [];
@@ -200,9 +258,11 @@ export function SpriteFigure({
     loadWear().then((s) => {
       if (!alive || !s) return;
       const textures: Record<string, THREE.Texture> = {};
-      for (const id of wearIds.split(",")) {
-        const box = s.meta.items[id];
-        if (!box) continue;
+      for (const key of wearIds.split(",")) {
+        const [id, color] = key.split(":");
+        const item = s.meta.items[id];
+        if (!item) continue;
+        const box = (color && item.colors?.[color]) || item;
         const t = s.texture.clone();
         t.repeat.set(box.w / s.meta.width, box.h / s.meta.height);
         t.offset.set(box.x / s.meta.width, 1 - (box.y + box.h) / s.meta.height);
@@ -220,9 +280,15 @@ export function SpriteFigure({
   const wearMeshes = useRef<Record<string, THREE.Mesh | null>>({});
   const wearAt = useRef(new THREE.Vector3());
   const propAt = useRef(new THREE.Vector3());
+  const handAt = useRef(new THREE.Vector3());
 
   const mesh = useRef<THREE.Mesh>(null!);
+  // 발밑 그림자. 배경 그림 위에서는 3D 바닥 앞면이 없어서, 카메라를 보게 세워 발 바로 밑에 붙인다
+  const shadow = useRef<THREE.Mesh>(null);
   const started = useRef({ key: motionKey, at: 0 });
+  const talking = useRef({ key: talkKey, at: -99 });
+  // 다음 깜빡임 시각(초). 사람마다 2.5~5.5초 사이로 흩어 둘이 동시에 깜빡이지 않게 한다
+  const nextBlink = useRef(0);
   const scratch = useRef(new THREE.Vector3());
   const baseZ = (placement.z ?? 0) + (sit ? 0.26 : 0.08);
   // 카운터 뒤에 선 사람은 발판 높이만큼 올린다(Figure와 같은 값)
@@ -244,12 +310,26 @@ export function SpriteFigure({
       return reduced ? meta.idle.frames[0] : meta.idle.frames[Math.floor(now * meta.idle.fps) % meta.idle.frames.length];
     };
     let index = rest();
+    // 숨쉬기 칸일 때만 얼굴을 움직인다(표정·동작 칸은 그림 자체가 얼굴이다)
+    if (talking.current.key !== talkKey) talking.current = { key: talkKey, at: now };
+    const resting = !(expression && expression !== "neutral") && meta.idle.frames.includes(index);
+    if (resting && !reduced) {
+      const t = now - talking.current.at;
+      const mouth = meta.talk?.[String(index)];
+      if (mouth && talkKey > 0 && t < talkFor) {
+        // 입: 벌림 → 조금 → 닫힘 → 조금 을 초당 10번 넘긴다
+        const step = Math.floor(t * 10) % 4;
+        index = step === 0 ? mouth[0] : step === 2 ? index : mouth[1];
+      } else if (meta.blink?.[String(index)] !== undefined) {
+        if (nextBlink.current === 0 || now > nextBlink.current + 0.13) nextBlink.current = now + (nextBlink.current === 0 ? 1 : 2.5) + Math.random() * 3;
+        if (now >= nextBlink.current) index = meta.blink[String(index)];
+      }
+    }
     // 앉은 자세 시트에는 동작 줄이 없어서, 앉아 있는 동안에는 표정과 숨쉬기만 보여 준다
     const m = motion !== "idle" ? meta.motions[motion] : undefined;
     if (m && !reduced) {
-      const step = Math.floor((now - started.current.at) * m.fps);
-      if (m.loop) index = m.frames[step % m.frames.length];
-      else if (step < m.frames.length) index = m.frames[step];
+      const step = frameAt(m, (now - started.current.at) * 1000);
+      if (step !== null) index = m.frames[step];
     }
     setCell(texture, meta, index);
 
@@ -260,29 +340,77 @@ export function SpriteFigure({
     mesh.current.quaternion.copy(state.camera.quaternion);
 
     // 발 밑(불투명한 맨 아래 줄)이 바닥에 닿게 판의 가운데를 정하고, 카메라 기준 좌표에서 픽셀 격자에 맞춘다
-    view.set(placement.x, baseY + (meta.bottom + 1 - meta.cell / 2) * unit, baseZ).applyMatrix4(state.camera.matrixWorldInverse);
+    let x = plate ? placement.x * plate.ppu * unit : placement.x;
+    view.set(x, baseY + (meta.bottom + 1 - meta.cell / 2) * unit, baseZ).applyMatrix4(state.camera.matrixWorldInverse);
     const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
     view.x = (Math.round(view.x / unit + half.x - meta.cell / 2) - half.x + meta.cell / 2) * unit;
     view.y = (Math.round(view.y / unit + half.y - meta.cell / 2) - half.y + meta.cell / 2) * unit;
+    // 앉을 때: 왼쪽을 보는(뒤집은) 인물은 오른쪽 의자, 아니면 왼쪽 의자. 시트의 엉덩이 칸이 그림의 좌석 칸에 오게 칸의 왼쪽·아래 모서리를 정한다
+    const seat = sit && plate && meta.hip ? plate.seats?.[flip < 0 ? "right" : "left"] : undefined;
+    if (seat && meta.hip) {
+      const corner = plateCorner(state, plate!);
+      const hipX = flip < 0 ? meta.cell - 1 - meta.hip[0] : meta.hip[0];
+      view.x = (corner.left + seat[0] - hipX + meta.cell / 2 - half.x) * unit;
+      view.y = (corner.bottom + plate!.height - seat[1] - meta.cell + meta.hip[1] + meta.cell / 2 - half.y) * unit;
+    }
+    // 서는 자리가 그림에 적혀 있으면 칸의 가운데를 그 x에 둔다(카운터 안쪽 사람도 가로는 이것을 쓴다)
+    const stand = !sit && plate ? plate.stands?.[flip < 0 ? "right" : "left"] : undefined;
+    if (stand !== undefined) {
+      const corner = plateCorner(state, plate!);
+      view.x = (corner.left + stand - half.x) * unit;
+    }
+    // 카운터 안쪽에 선 사람: 키의 30%가 카운터 윗면 아래로 들어가게 발 줄을 정한다. 3D 발판 높이(baseY) 대신 쓴다
+    if (!sit && baseY > 0 && plate?.behind !== undefined) {
+      const corner = plateCorner(state, plate);
+      const feet = plate.behind + Math.round((meta.bottom - meta.top + 1) * 0.3);
+      view.y = (corner.bottom + plate.height - feet - meta.cell + meta.bottom + meta.cell / 2 - half.y) * unit;
+    }
     // 화면 기준 좌표(칸 단위)는 소품 자리를 잡을 때 다시 쓴다
     const cellLeft = view.x / unit + half.x - meta.cell / 2;
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
     mesh.current.position.copy(view.applyMatrix4(state.camera.matrixWorld));
+    // 좌석·서는 자리에 맞춰 옮겼으면 말풍선과 그림자도 옮긴 자리를 따라간다
+    if (seat || stand !== undefined) x = mesh.current.position.x;
 
-    // 소품: 몸 앞쪽 손 높이. 인물과 같은 방식으로 왼쪽·아래 모서리를 화면 픽셀에 맞춘다
+    // 소품: 이 칸의 앞손에 쥐어 준다. 손잡이 자리(뒤쪽 30%, 아래쪽 35%)가 손에 오게 놓고, 손 둘레를 소품 위에 다시 그린다.
+    // 손 위치가 없는 시트(앉은 자세)는 몸 앞쪽 손 높이로 어림한다. 인물과 같은 방식으로 왼쪽·아래 모서리를 화면 픽셀에 맞춘다
     const box = prop && held ? held.meta.props[prop] : undefined;
+    const grip = box ? meta.hands?.[index] : undefined;
     if (propMesh.current) propMesh.current.visible = Boolean(box && propTex.current);
+    if (handMesh.current) handMesh.current.visible = Boolean(box && grip && handTex);
     if (box && propTex.current && propMesh.current) {
       const t = propTex.current;
       t.repeat.set(box.w / held!.meta.width, box.h / held!.meta.height);
       t.offset.set(box.x / held!.meta.width, 1 - (box.y + box.h) / held!.meta.height);
-      const feet = cellBottom + (meta.cell - (meta.bottom + 1));
-      const height = meta.bottom - meta.top + 1;
-      const cx = cellLeft + meta.cell / 2 + flip * (sit ? 14 : 12);
-      const cy = feet + height * (sit ? 0.34 : 0.4);
-      const left = Math.round(cx - box.w / 2);
-      const bottom = Math.round(cy - box.h / 2);
+      let left: number;
+      let bottom: number;
+      if (grip) {
+        const hx = cellLeft + (flip > 0 ? grip[0] : meta.cell - 1 - grip[0]) + 0.5;
+        const hy = cellBottom + meta.cell - 1 - grip[1] + 0.5;
+        left = Math.round(hx - (flip > 0 ? 0.3 : 0.7) * box.w);
+        bottom = Math.round(hy - 0.35 * box.h);
+        if (handMesh.current && handTex) {
+          // 손 둘레 덮개: 손끝에서 몸 쪽으로 HAND_W칸, 손 위아래로 3칸
+          const px = grip[0] - (HAND_W - 1);
+          const py = grip[1] - 3;
+          const rows = Math.ceil(meta.count / meta.cols);
+          handTex.offset.set(((index % meta.cols) * meta.cell + px) / (meta.cols * meta.cell), 1 - (Math.floor(index / meta.cols) * meta.cell + py + HAND_H) / (rows * meta.cell));
+          const hl = cellLeft + (flip > 0 ? px : meta.cell - px - HAND_W);
+          const hb = cellBottom + meta.cell - (py + HAND_H);
+          const hat = handAt.current.set((hl + HAND_W / 2 - half.x) * unit, (hb + HAND_H / 2 - half.y) * unit, viewZ + 0.04);
+          handMesh.current.position.copy(hat.applyMatrix4(state.camera.matrixWorld));
+          handMesh.current.quaternion.copy(state.camera.quaternion);
+          handMesh.current.scale.set(HAND_W * unit * flip, HAND_H * unit, 1);
+        }
+      } else {
+        const feet = cellBottom + (meta.cell - (meta.bottom + 1));
+        const height = meta.bottom - meta.top + 1;
+        const cx = cellLeft + meta.cell / 2 + flip * (sit ? 14 : 12);
+        const cy = feet + height * (sit ? 0.34 : 0.4);
+        left = Math.round(cx - box.w / 2);
+        bottom = Math.round(cy - box.h / 2);
+      }
       const at = propAt.current.set((left + box.w / 2 - half.x) * unit, (bottom + box.h / 2 - half.y) * unit, viewZ + 0.03);
       propMesh.current.position.copy(at.applyMatrix4(state.camera.matrixWorld));
       propMesh.current.quaternion.copy(state.camera.quaternion);
@@ -308,14 +436,26 @@ export function SpriteFigure({
       m.scale.set(box.w * unit * flip, box.h * unit, 1);
     }
 
-    if (target) target.set(placement.x, baseY + (meta.bottom - meta.top + 1) * unit + 0.12, placement.z ?? 0);
+    if (flatFloor && shadow.current) {
+      shadow.current.quaternion.copy(state.camera.quaternion);
+      shadow.current.position.set(x, baseY - 1.5 * unit, baseZ - 0.02);
+      shadow.current.scale.set(0.24, 0.035, 1);
+    }
+
+    // 말풍선 기준점: 이 칸에 실제로 그린 머리 꼭대기(화면 칸)에서 4칸 위. 앉은 자리·카운터 안쪽처럼 3D 바닥 높이와 그림 자리가 다른 경우에도
+    // 꼬리가 머리를 가리키게, 세계 높이로 어림하지 않고 그린 자리에서 바로 잰다
+    if (target) {
+      const crown = meta.anchors?.[index]?.[0] ?? meta.top;
+      const headTop = cellBottom + meta.cell - crown + 4;
+      target.set((cellLeft + meta.cell / 2 - half.x) * unit, (headTop - half.y) * unit, viewZ).applyMatrix4(state.camera.matrixWorld);
+    }
   });
 
   if (missing === name) return <>{fallback}</>;
   return (
     <group>
       {ground && baseY === 0 && !sit && (
-        <mesh position={[placement.x, -0.05, 1.215]} scale={[0.3, 0.04, 1]}>
+        <mesh ref={shadow} position={[placement.x, -0.05, 1.215]} scale={[0.3, 0.04, 1]}>
           <circleGeometry args={[1, 20]} />
           <meshBasicMaterial color={new THREE.Color(ground).multiplyScalar(0.76)} />
         </mesh>
@@ -323,20 +463,26 @@ export function SpriteFigure({
       {sprite && (
         <mesh ref={mesh}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={sprite.texture} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
         </mesh>
       )}
       {worn &&
         Object.entries(worn.textures).map(([id, texture]) => (
           <mesh key={id} ref={(m) => void (wearMeshes.current[id] = m)} visible={false}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={texture} transparent alphaTest={0.5} toneMapped={false} />
+            <meshBasicMaterial map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
           </mesh>
         ))}
       {held && (
         <mesh ref={propMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={held.texture} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial map={held.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+        </mesh>
+      )}
+      {handTex && (
+        <mesh ref={handMesh} visible={false}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} />
         </mesh>
       )}
     </group>
@@ -344,7 +490,8 @@ export function SpriteFigure({
 }
 
 // 세트에 놓는 작은 도트 그림(지금은 구석의 Mochi 장식). 인물처럼 카메라를 정면으로 보게 세우고 발밑을 바닥 높이 y에 맞춘다
-export function SpriteDecor({ src, x, y, z }: { src: string; x: number; y: number; z: number }) {
+export function SpriteDecor({ src, x, y, z, platePpu, tint: tintRgb }: { src: string; x: number; y: number; z: number; platePpu?: number; tint?: [number, number, number] }) {
+  const tint = useTint(tintRgb);
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
   useEffect(() => {
     let alive = true;
@@ -370,7 +517,7 @@ export function SpriteDecor({ src, x, y, z }: { src: string; x: number; y: numbe
     if (!mesh.current || !image) return;
     const unit = 1 / (state.camera.zoom * state.viewport.dpr);
     const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
-    const v = at.current.set(x, y, z).applyMatrix4(state.camera.matrixWorldInverse);
+    const v = at.current.set(platePpu ? x * platePpu * unit : x, y, z).applyMatrix4(state.camera.matrixWorldInverse);
     const left = Math.round(v.x / unit + half.x - image.width / 2);
     const bottom = Math.round(v.y / unit + half.y);
     v.x = (left + image.width / 2 - half.x) * unit;
@@ -383,7 +530,187 @@ export function SpriteDecor({ src, x, y, z }: { src: string; x: number; y: numbe
   return (
     <mesh ref={mesh}>
       <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+    </mesh>
+  );
+}
+
+// 세트 배경 한 장(public/sprites/bg/<세트>-<낮밤>.png). 인물과 같은 화풍으로 그린 그림이라, 있으면 3D 벽·바닥·가구 대신 그린다.
+// floor는 무대 바닥(y=0)에 닿는 줄, sky는 그림이 덮지 못한 위쪽을 칠할 색이다
+// ppu는 세계 좌표 1이 그림에서 몇 칸인지. 인물 자리(placement.x)를 그림의 의자·문 자리에 맞추려고 그림마다 잰다
+// seats는 의자가 있는 그림에서 좌석 윗면에 엉덩이가 닿는 점 [x, 줄]. left는 오른쪽을 보고 앉는 자리, right는 그 반대다.
+// front가 있으면 인물 앞을 가리는 가구(카운터 등)만 남긴 같은 크기의 그림(<이름>-front.png)을 인물 사이에 한 겹 더 얹는다.
+// behind는 카운터 윗면 줄이다. 카운터 안쪽에 선 사람은 키의 30%가 그 아래로 가려지게 세운다(사람·동물 키가 달라 비율로 잡는다)
+export type PlateMeta = {
+  width: number;
+  height: number;
+  floor: number;
+  sky: string;
+  ppu: number;
+  seats?: Partial<Record<"left" | "right", [number, number]>>;
+  // 서는 자리: 그림 속 가구를 피해 잡은 발 가운데 x. 있으면 세계 좌표(placement.x) 대신 쓴다
+  stands?: Partial<Record<"left" | "right", number>>;
+  front?: boolean;
+  behind?: number;
+  // 캐릭터·소품·꾸미기 그림에 곱하는 색(sRGB 0~1). 배경 색 기운을 살짝 입히고 저녁에는 어둡게 해 인물이 배경에서 떠 보이지 않게 한다
+  tint?: [number, number, number];
+  // 장면의 깃발(flags)이나 장식(decor) id가 켜질 때만 얹는 덧그림. [그림 이름(bg/extras/<이름>.png), 왼쪽 x, 위 y]
+  extras?: Record<string, [string, number, number][]>;
+};
+type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
+
+const cornerAt = new THREE.Vector3();
+// 배경 그림의 왼쪽·아래 모서리(화면 픽셀, 아래에서 위로 센다). 바닥 줄이 무대 바닥에, 가로 가운데가 무대 가운데에 온다.
+// 배경과 앉은 인물이 같은 계산을 써야 좌석이 칸 단위로 맞는다
+function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
+  const unit = 1 / (state.camera.zoom * state.viewport.dpr);
+  const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
+  const v = cornerAt.set(0, 0, -1.25).applyMatrix4(state.camera.matrixWorldInverse);
+  return { left: Math.round(v.x / unit + half.x - width / 2), bottom: Math.round(v.y / unit + half.y - (height - floor)), z: v.z };
+}
+
+// 배경의 tint를 재질 색으로 바꾼다. sRGB 값으로 넣어야 화면에서 그림판의 곱하기와 같은 결과가 된다
+export function useTint(tint?: [number, number, number]) {
+  const key = tint?.join(",") ?? "";
+  return useMemo(() => {
+    const [r, g, b] = key ? key.split(",").map(Number) : [1, 1, 1];
+    return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+  }, [key]);
+}
+
+const plates = new Map<string, Promise<Plate | null>>();
+const loadTexture = (url: string) =>
+  new THREE.TextureLoader().loadAsync(url).then((texture) => {
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  });
+function loadPlate(name: string) {
+  let p = plates.get(name);
+  if (!p) {
+    p = fetch(sprite(`bg/${name}.json`))
+      .then((r) => {
+        if (!r.ok) throw new Error(name);
+        return r.json() as Promise<PlateMeta>;
+      })
+      .then(async (meta) => {
+        const [texture, front] = await Promise.all([loadTexture(sprite(`bg/${name}.png`)), meta.front ? loadTexture(sprite(`bg/${name}-front.png`)) : undefined]);
+        return { meta, texture, front };
+      })
+      .catch(() => null);
+    plates.set(name, p);
+  }
+  return p;
+}
+
+// 이 세트의 배경 그림. 밤 그림이 없으면 낮 그림을 쓴다. 아직 모르면 undefined, 없으면 null
+export function usePlate(set: string, time: string, on: boolean) {
+  const [plate, setPlate] = useState<{ key: string; value: Plate | null } | null>(null);
+  const key = `${set}-${time}`;
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    loadPlate(key)
+      .then((p) => p ?? (time === "day" ? null : loadPlate(`${set}-day`)))
+      .then((value) => alive && setPlate({ key, value }));
+    return () => {
+      alive = false;
+    };
+  }, [key, set, time, on]);
+  if (!on) return null;
+  return plate?.key === key ? plate.value : undefined;
+}
+
+// 배경 그림을 카메라 정면에 1:1 도트로 세운다. 바닥 줄이 무대 바닥에 오게 하고, 가로 가운데를 무대 가운데에 맞춘다
+// 앞 레이어는 카운터 안쪽 사람(z -0.65)과 손님(z 0) 사이 깊이에 둔다
+const FRONT_Z = -0.3;
+const frontAt = new THREE.Vector3();
+
+const extraTextures = new Map<string, Promise<THREE.Texture | null>>();
+function loadExtra(name: string) {
+  let p = extraTextures.get(name);
+  if (!p) {
+    p = loadTexture(sprite(`bg/extras/${name}.png`)).catch(() => null);
+    extraTextures.set(name, p);
+  }
+  return p;
+}
+
+// 덧그림 하나. 배경과 같은 모서리에서 칸 단위로 자리를 잡고, 배경 바로 앞에 둔다
+function PlateExtra({ meta, name, x, y }: { meta: PlateMeta; name: string; x: number; y: number }) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadExtra(name).then((t) => alive && setTexture(t));
+    return () => {
+      alive = false;
+    };
+  }, [name]);
+  const mesh = useRef<THREE.Mesh>(null);
+  const at = useRef(new THREE.Vector3());
+  useFrame((state) => {
+    const image = texture?.image as { width: number; height: number } | undefined;
+    if (!mesh.current || !image) return;
+    const unit = 1 / (state.camera.zoom * state.viewport.dpr);
+    const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
+    const { left, bottom } = plateCorner(state, meta);
+    const depth = at.current.set(0, 0, EXTRA_Z).applyMatrix4(state.camera.matrixWorldInverse).z;
+    const v = at.current.set((left + x + image.width / 2 - half.x) * unit, (bottom + meta.height - y - image.height / 2 - half.y) * unit, depth);
+    mesh.current.position.copy(v.applyMatrix4(state.camera.matrixWorld));
+    mesh.current.quaternion.copy(state.camera.quaternion);
+    mesh.current.scale.set(image.width * unit, image.height * unit, 1);
+  });
+  if (!texture) return null;
+  return (
+    <mesh ref={mesh}>
+      <planeGeometry args={[1, 1]} />
       <meshBasicMaterial map={texture} transparent alphaTest={0.5} toneMapped={false} />
     </mesh>
+  );
+}
+const EXTRA_Z = -1.2;
+
+// on: 이 장면에서 켜진 깃발과 장식 id. 배경 설명의 extras 중 켜진 것만 얹는다
+export function SpritePlate({ plate, on }: { plate: Plate; on?: Set<string> }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const front = useRef<THREE.Mesh>(null);
+  const at = useRef(new THREE.Vector3());
+  const extras = Object.entries(plate.meta.extras ?? {}).flatMap(([key, list]) => (on?.has(key) ? list : []));
+  useFrame((state) => {
+    if (!mesh.current) return;
+    const { width, height } = plate.meta;
+    const unit = 1 / (state.camera.zoom * state.viewport.dpr);
+    const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
+    const { left, bottom, z } = plateCorner(state, plate.meta);
+    // 앞 레이어도 같은 칸에 맞추고 깊이만 다르게 둔다
+    for (const [m, depth] of [
+      [mesh.current, z],
+      [front.current, frontAt.set(0, 0, FRONT_Z).applyMatrix4(state.camera.matrixWorldInverse).z],
+    ] as const) {
+      if (!m) continue;
+      const v = at.current.set((left + width / 2 - half.x) * unit, (bottom + height / 2 - half.y) * unit, depth);
+      m.position.copy(v.applyMatrix4(state.camera.matrixWorld));
+      m.quaternion.copy(state.camera.quaternion);
+      m.scale.set(width * unit, height * unit, 1);
+    }
+  });
+  return (
+    <>
+      <mesh ref={mesh} renderOrder={-1}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={plate.texture} toneMapped={false} />
+      </mesh>
+      {extras.map(([name, x, y]) => (
+        <PlateExtra key={`${name}-${x}-${y}`} meta={plate.meta} name={name} x={x} y={y} />
+      ))}
+      {plate.front && (
+        <mesh ref={front}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial map={plate.front} transparent alphaTest={0.5} toneMapped={false} />
+        </mesh>
+      )}
+    </>
   );
 }

@@ -4,10 +4,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 // 무대 생각 풍선의 몸통. 풍선 크기를 재서 도트 구름(위·아래 가장자리에 혹) 하나를 SVG 경로로 통째로 그린다.
 // 가장자리 그림을 이어 붙이면 화면 배율·확대에 따라 이음매 선이 비쳐서, 이어 붙일 곳이 없게 한 장으로 그린다
-const DOT = 2; // 도트 한 칸 = 2px
-const PERIOD = 8; // 구름 혹 하나의 폭(도트)
-const BUMP = [2, 1, 0, 0, 0, 0, 1, 2]; // 혹 안에서 위 가장자리가 내려오는 깊이
-const CORNER = [3, 2, 1, 1]; // 모서리를 둥글게 깎는 깊이(옆에서부터)
+// 선 굵기는 말풍선·인물 외곽선과 같은 무대 한 칸(휴대폰 1px, 데스크톱은 풍선 배율로 커진다)
+const DOT = 1; // 도트 한 칸 = 1px
+const PERIOD = 14; // 구름 혹 하나의 폭(도트)
+const BUMP = [4, 3, 2, 1, 1, 0, 0, 0, 0, 1, 1, 2, 3, 4]; // 혹 안에서 위 가장자리가 내려오는 깊이
+const CORNER = [6, 4, 3, 2, 1, 1, 1]; // 모서리를 둥글게 깎는 깊이(옆에서부터)
 
 function shape(w: number, h: number) {
   const W = Math.floor(w / DOT);

@@ -17,8 +17,8 @@ export function ImagineBubble({ icon, caption, reduced }: { icon: string; captio
           <span className="font-label text-ui leading-tight text-ink-fixed">{caption}</span>
         </div>
       </div>
-      <span aria-hidden className="absolute -bottom-2 right-5 size-2 bg-white outline outline-2 outline-ink-fixed" />
-      <span aria-hidden className="absolute -bottom-4 right-3 size-1 bg-white outline outline-2 outline-ink-fixed" />
+      <span aria-hidden className="absolute -bottom-2 right-5 size-2 bg-white outline outline-1 outline-ink-fixed" />
+      <span aria-hidden className="absolute -bottom-4 right-3 size-1 bg-white outline outline-1 outline-ink-fixed" />
     </div>
   );
 }
