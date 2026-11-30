@@ -102,7 +102,7 @@ from metrics.event e where e.type = 'alternative_viewed';
 -- 직접 입력 AI 호출(평가 호출은 뺀다)
 create view metrics.ai_call as
 select a.id, (a.created_at at time zone 'Asia/Seoul') ts, (a.created_at at time zone 'Asia/Seoul')::date "day",
-  a.feature, a.prompt_version, a.model, a.outcome, a.latency_ms, a.input_tokens, a.output_tokens, a.scene_id, a.visitor_id
+  a.feature, a.prompt_version, a.model, a.outcome, a.latency_ms, a.input_tokens, a.output_tokens, a.scene_id, a.visitor_id, a.thought_tokens
 from ai_call a
 left join metrics.visitor v on v.visitor_id = a.visitor_id
 where a.feature not like 'eval%' and coalesce(v.counted, true);
