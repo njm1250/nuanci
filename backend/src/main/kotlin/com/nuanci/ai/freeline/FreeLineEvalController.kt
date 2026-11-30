@@ -21,7 +21,7 @@ data class FreeLineEvalResult(val variant: String, val outcome: String, val matc
 
 // "내 말로 해 보기" 설계를 같은 입력으로 비교하는 관리자 전용 평가 경로. 서비스와 같은 코드를 부르되 missing_intent에는 남기지 않고,
 // 호출은 eval_* 기능 이름으로 ai_call에 따로 남아 서비스 지표와 섞이지 않는다.
-//   baseline       지금 서비스: 의도 없이 매칭 → 없으면 반응·판정(두 호출)
+//   baseline       의도 없이 매칭 → 없으면 반응·판정(두 호출). 판단은 서비스와 같고, 서비스는 두 호출을 같이 시작할 뿐이다(0048)
 //   intent-in-match 매칭에도 하고 싶던 말(의도)을 넘김(0025에서 버린 설계)
 //   single-call    매칭과 반응·판정을 한 호출로(0026에서 버린 설계)
 @RestController
