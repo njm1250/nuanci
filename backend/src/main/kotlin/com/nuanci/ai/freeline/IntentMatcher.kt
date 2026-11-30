@@ -1,5 +1,6 @@
 package com.nuanci.ai.freeline
 
+import com.nuanci.ai.llm.CallTrace
 import com.nuanci.ai.llm.LlmGateway
 import com.nuanci.ai.llm.LlmOutcome
 import com.nuanci.ai.llm.ModelTier
@@ -20,7 +21,7 @@ sealed interface MatchResult {
 @Service
 class IntentMatcher(private val gateway: LlmGateway, private val mapper: JsonMapper) {
 	// withIntent·spec은 평가(설계 비교)에서만 바꾼다. 서비스 경로는 늘 의도 없이 PROMPT로 부른다
-	fun match(s: Situation, text: String, visitorId: UUID?, sceneId: String, withIntent: Boolean = false, spec: PromptSpec = PROMPT): MatchResult {
+	fun match(s: Situation, text: String, visitorId: UUID?, sceneId: String, withIntent: Boolean = false, spec: PromptSpec = PROMPT, trace: CallTrace? = null): MatchResult {
 		// 보기를 그대로 친 경우는 부르지 않고 바로 댄다
 		s.choices.firstOrNull { normalize(it.line) == normalize(text) }?.let { return MatchResult.Matched(it.id, "exact") }
 		val ids = s.choices.map { it.id } + "none"
@@ -41,7 +42,7 @@ class IntentMatcher(private val gateway: LlmGateway, private val mapper: JsonMap
 			),
 			"required" to listOf("match", "confidence"),
 		)
-		val reply = gateway.call(spec, user, schema, visitorId, sceneId)
+		val reply = gateway.call(spec, user, schema, visitorId, sceneId, trace)
 		if (reply.outcome != LlmOutcome.OK) return MatchResult.Failed(reply.outcome)
 		val id = reply.json!!.path("match").asString("none")
 		val confidence = reply.json.path("confidence").asString("low")

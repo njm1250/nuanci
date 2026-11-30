@@ -9,6 +9,8 @@ data class PromptSpec(
 	val system: String,
 	val maxTokens: Int,
 	val safety: Map<HarmCategory, Threshold> = DEFAULT_SAFETY,
+	// 답을 쓰기 전에 생각하는 양(minimal, low, medium, high). 비우면 모델 기본값
+	val thinkingLevel: String? = null,
 )
 
 // LITE는 고르기처럼 짧은 판단, STANDARD는 말투를 읽고 한 줄을 쓰는 일

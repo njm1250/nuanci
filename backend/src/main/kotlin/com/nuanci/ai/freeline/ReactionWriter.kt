@@ -1,5 +1,6 @@
 package com.nuanci.ai.freeline
 
+import com.nuanci.ai.llm.CallTrace
 import com.nuanci.ai.llm.LlmGateway
 import com.nuanci.ai.llm.LlmOutcome
 import com.nuanci.ai.llm.ModelTier
@@ -24,7 +25,8 @@ sealed interface ReactionResult {
 @Service
 class ReactionWriter(private val gateway: LlmGateway, private val mapper: JsonMapper) {
 	private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
-	fun write(s: Situation, text: String, visitorId: UUID?, sceneId: String, spec: PromptSpec = PROMPT): ReactionResult {
+	// onField를 주면 응답을 조각으로 받으며, 칸(kind, verdict, heard_as, expression, thought)의 값이 끝나는 순간마다 그 칸 이름을 알린다
+	fun write(s: Situation, text: String, visitorId: UUID?, sceneId: String, spec: PromptSpec = PROMPT, trace: CallTrace? = null, onField: ((String) -> Unit)? = null): ReactionResult {
 		val user = mapper.writeValueAsString(
 			mapOf(
 				"situation" to s.context,
@@ -46,7 +48,7 @@ class ReactionWriter(private val gateway: LlmGateway, private val mapper: JsonMa
 			),
 			"required" to listOf("kind", "verdict", "heard_as", "expression", "thought"),
 		)
-		val reply = gateway.call(spec, user, schema, visitorId, sceneId)
+		val reply = gateway.call(spec, user, schema, visitorId, sceneId, trace, onField?.let { notify -> fieldWatcher(notify) })
 		if (reply.outcome == LlmOutcome.BLOCKED) return ReactionResult.TooFar
 		if (reply.outcome != LlmOutcome.OK) return ReactionResult.Failed(reply.outcome)
 		val json = reply.json!!
@@ -68,7 +70,19 @@ class ReactionWriter(private val gateway: LlmGateway, private val mapper: JsonMa
 		}
 	}
 
+	// 지금까지 받은 JSON 글자에서 값이 닫힌 칸을 찾아 처음 닫힐 때 한 번씩 알린다. 모든 칸이 문자열이라 닫는 따옴표로 끝을 안다
+	private fun fieldWatcher(notify: (String) -> Unit): (String) -> Unit {
+		val seen = mutableSetOf<String>()
+		return { soFar ->
+			for (f in FIELDS) if (f !in seen && Regex("\"$f\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"").containsMatchIn(soFar)) {
+				seen += f
+				notify(f)
+			}
+		}
+	}
+
 	companion object {
+		val FIELDS = listOf("kind", "verdict", "heard_as", "expression", "thought")
 		const val MAX_THOUGHT = 60
 		const val MAX_HEARD = 24
 		val VERDICTS = setOf("good", "meh", "bad")

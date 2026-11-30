@@ -15,22 +15,36 @@ import java.util.concurrent.atomic.AtomicInteger
 class LlmGateway(private val provider: LlmProvider, private val props: NuanciProperties, private val jdbc: JdbcClient) {
 	private val day = ConcurrentHashMap<String, Pair<LocalDate, AtomicInteger>>()
 
-	fun call(spec: PromptSpec, user: String, schema: Map<String, Any>, visitorId: UUID?, sceneId: String?): ProviderReply {
+	val keyFingerprint get() = provider.keyFingerprint
+
+	fun call(
+		spec: PromptSpec,
+		user: String,
+		schema: Map<String, Any>,
+		visitorId: UUID?,
+		sceneId: String?,
+		trace: CallTrace? = null,
+		onText: ((String) -> Unit)? = null,
+	): ProviderReply {
 		val started = System.nanoTime()
+		val startMs = trace?.now() ?: 0
 		val reply = when {
 			!provider.enabled -> ProviderReply(LlmOutcome.OFF, model = "")
 			!spend(spec.feature) -> ProviderReply(LlmOutcome.OVER_BUDGET, model = "")
-			else -> provider.generate(spec, user, schema)
+			else -> provider.generate(spec, user, schema, onText)
 		}
 		val ms = ((System.nanoTime() - started) / 1_000_000).toInt()
+		trace?.calls?.add(
+			CallRecord(spec.feature, spec.version, reply.model, reply.outcome.name.lowercase(), startMs, trace.now(), reply.inputTokens, reply.outputTokens, reply.thoughtTokens, reply.attempts),
+		)
 		runCatching {
 			jdbc.sql(
 				"""
-				insert into ai_call (feature, prompt_version, model, outcome, latency_ms, input_tokens, output_tokens, attempts, visitor_id, scene_id)
-				values (:f, :v, :m, :o, :ms, :i, :out, :a, :vis, :s)
+				insert into ai_call (feature, prompt_version, model, outcome, latency_ms, input_tokens, output_tokens, thought_tokens, attempts, visitor_id, scene_id)
+				values (:f, :v, :m, :o, :ms, :i, :out, :th, :a, :vis, :s)
 				""",
 			).param("f", spec.feature).param("v", spec.version).param("m", reply.model).param("o", reply.outcome.name.lowercase())
-				.param("ms", ms).param("i", reply.inputTokens).param("out", reply.outputTokens).param("a", reply.attempts)
+				.param("ms", ms).param("i", reply.inputTokens).param("out", reply.outputTokens).param("th", reply.thoughtTokens).param("a", reply.attempts)
 				.param("vis", visitorId).param("s", sceneId).update()
 		}
 		return reply
