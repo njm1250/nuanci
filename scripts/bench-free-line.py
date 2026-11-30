@@ -6,7 +6,8 @@
 #   운영 입력은 --refresh-prod로 운영 DB(읽기 전용 조회)에서 받아 scripts/eval/ 아래에 둔다(공개 저장소에 올라가지 않는 자리).
 #   지금 장면의 보기 id와 라벨이 맞지 않는 장면(장면이 고쳐진 경우)은 자동으로 빼고 보고한다.
 #
-# 유료 호출 막기: NUANCI_PAID_API_OK=1이어야 부르고, 백엔드 키의 지문이 .env.production(운영) 키와 같으면 멈춘다.
+# 유료 호출 막기: NUANCI_PAID_API_OK=1이어야 부르고, 백엔드 키의 지문이 .env.production(운영) 키와 같으면 멈춘다
+#   (승인받은 경우만 NUANCI_ALLOW_PROD_KEY=1, --max-calls 1500 이하로 풀린다).
 #   부르기 전에 예상 호출 수와 비용을 먼저 보여 준다. --plan만 주면 보여 주고 끝낸다.
 #
 # 사용:
@@ -275,7 +276,12 @@ def main():
         if not fp:
             sys.exit("백엔드에 Gemini 키가 없다. 실험용 키로 백엔드를 띄운다(NUANCI_GEMINI_API_KEY)")
         if fp == prod_key_fingerprint():
-            sys.exit("백엔드가 운영 키로 떠 있다. 운영 키로 실험하지 않는다. 실험용 키로 다시 띄운다")
+            # 운영 키는 서비스와 지출 상한을 같이 쓴다. 승인받은 경우에만, 호출 상한을 작게 두고 켠다
+            if os.environ.get("NUANCI_ALLOW_PROD_KEY") != "1":
+                sys.exit("백엔드가 운영 키로 떠 있다. 운영 키는 서비스와 지출 상한을 같이 쓰므로 실험하지 않는다. 승인받았으면 NUANCI_ALLOW_PROD_KEY=1과 작은 --max-calls로 켠다")
+            if a.max_calls > 1500:
+                sys.exit("운영 키로 부를 때는 --max-calls를 1500 이하로 준다")
+            print("주의: 운영 키로 부른다(NUANCI_ALLOW_PROD_KEY=1)", file=sys.stderr)
         if calls > a.max_calls:
             sys.exit(f"예상 호출 {calls}번이 --max-calls {a.max_calls}보다 많다")
 
