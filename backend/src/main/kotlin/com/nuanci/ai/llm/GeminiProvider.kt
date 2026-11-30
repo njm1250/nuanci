@@ -48,19 +48,20 @@ class GeminiProvider(private val props: NuanciProperties, private val mapper: Js
 			val usage = body.path("usageMetadata")
 			val inTok = usage.path("promptTokenCount").asInt(0)
 			val outTok = usage.path("candidatesTokenCount").asInt(0)
-			if (!body.path("promptFeedback").path("blockReason").isMissingNode) return ProviderReply(LlmOutcome.BLOCKED, model = model, inputTokens = inTok, attempts = attempts)
+			val thoughtTok = usage.path("thoughtsTokenCount").asInt(0)
+			if (!body.path("promptFeedback").path("blockReason").isMissingNode) return ProviderReply(LlmOutcome.BLOCKED, model = model, inputTokens = inTok, attempts = attempts, thoughtTokens = thoughtTok)
 			val candidate = body.path("candidates").path(0)
 			val finish = candidate.path("finishReason").asString("")
-			if (finish in BLOCK_REASONS) return ProviderReply(LlmOutcome.BLOCKED, model = model, inputTokens = inTok, outputTokens = outTok, attempts = attempts)
+			if (finish in BLOCK_REASONS) return ProviderReply(LlmOutcome.BLOCKED, model = model, inputTokens = inTok, outputTokens = outTok, attempts = attempts, thoughtTokens = thoughtTok)
 			if (finish == "MAX_TOKENS") {
-				if (truncatedOnce) return ProviderReply(LlmOutcome.TRUNCATED, model = model, inputTokens = inTok, outputTokens = outTok, attempts = attempts)
+				if (truncatedOnce) return ProviderReply(LlmOutcome.TRUNCATED, model = model, inputTokens = inTok, outputTokens = outTok, attempts = attempts, thoughtTokens = thoughtTok)
 				truncatedOnce = true
 				tokens *= 2
 				continue
 			}
 			val text = candidate.path("content").path("parts").firstOrNull { it.has("text") && !it.path("thought").asBoolean(false) }?.path("text")?.asString("").orEmpty()
 			val json: JsonNode? = runCatching { mapper.readTree(text) }.getOrNull()?.takeIf { it.isObject }
-			return ProviderReply(if (json == null) LlmOutcome.INVALID else LlmOutcome.OK, json, model, inTok, outTok, attempts)
+			return ProviderReply(if (json == null) LlmOutcome.INVALID else LlmOutcome.OK, json, model, inTok, outTok, attempts, thoughtTok)
 		}
 	}
 
