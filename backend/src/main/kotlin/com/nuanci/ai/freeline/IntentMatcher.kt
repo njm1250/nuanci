@@ -22,7 +22,7 @@ class IntentMatcher(private val gateway: LlmGateway, private val mapper: JsonMap
 	// withIntent·spec은 평가(설계 비교)에서만 바꾼다. 서비스 경로는 늘 의도 없이 PROMPT로 부른다
 	fun match(s: Situation, text: String, visitorId: UUID?, sceneId: String, withIntent: Boolean = false, spec: PromptSpec = PROMPT): MatchResult {
 		// 보기를 그대로 친 경우는 부르지 않고 바로 댄다
-		s.choices.firstOrNull { normalize(it.line) == normalize(text) }?.let { return MatchResult.Matched(it.id, "exact") }
+		exact(s, text)?.let { return MatchResult.Matched(it, "exact") }
 		val ids = s.choices.map { it.id } + "none"
 		val user = mapper.writeValueAsString(
 			buildMap {
@@ -48,6 +48,9 @@ class IntentMatcher(private val gateway: LlmGateway, private val mapper: JsonMap
 		// 같은 표현일 때만 검증된 보기에 붙인다. 애매하면(medium 이하) 내 말 그대로 판정을 받게 둔다
 		return if (id == "none" || id !in ids || confidence != "high") MatchResult.NoMatch else MatchResult.Matched(id, confidence)
 	}
+
+	// 문장부호·대소문자·띄어쓰기만 다르고 보기와 같은 말이면 그 보기 id
+	fun exact(s: Situation, text: String): String? = s.choices.firstOrNull { normalize(it.line) == normalize(text) }?.id
 
 	private fun normalize(s: String) = s.lowercase().replace(Regex("[^a-z0-9 ]"), "").replace(Regex("\\s+"), " ").trim()
 
