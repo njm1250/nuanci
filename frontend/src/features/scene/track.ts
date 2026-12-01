@@ -114,25 +114,60 @@ export function watchEngagement(extra: Record<string, unknown> = {}) {
   return stop;
 }
 
-// 페이지를 떠나는 순간(탭을 닫거나 다른 곳으로 가거나 화면이 가려질 때)을 문서 하나에 한 번 알린다. 열어 둔 시간(초)을 choiceId 자리에 싣는다.
+// 페이지를 떠나는 순간(탭을 닫거나 다른 곳으로 가거나 화면이 가려질 때)을 한 번 알린다. 열어 둔 시간(초)을 choiceId 자리에 싣는다.
 // 화면을 건드리지 않고 나간 방문이 열자마자 닫은 것인지 읽고 나간 것인지, 판정을 본 뒤 얼마나 머물렀는지를 가르려는 것이다.
 // 모바일은 탭을 닫아도 pagehide가 안 올 때가 있어 화면이 가려지는 순간도 같이 본다. 먼저 온 쪽만 보낸다. 장면을 옮겨 다녀도 문서는 그대로라 한 번만 건다
+//
+// 열어 둔 탭이 다시 살아나는 경우도 가른다. 30분 넘게 가려져 있던 탭을 다시 보거나, 아이폰 사파리처럼 브라우저가 예전 탭을 새로 불러오면
+// tab_resumed(가려져 있던 분)를 보낸다. 지표는 그런 날 장면을 열지도 고르지도 않았으면 방문으로 세지 않는다(남이 정한 재방문이 아니라 탭이 깨어난 것이라서).
+// 다시 살아난 뒤에 떠나면 그때부터 머문 시간을 한 번 더 보낸다
 const LEAVE_MAX_SECONDS = 30 * 60;
+const RESUME_AFTER_MS = 30 * 60 * 1000;
+const SEEN_KEY = "nuanci.tabSeen";
 let leaveWatched = false;
 function watchLeave() {
   if (leaveWatched) return;
   leaveWatched = true;
   let sent = false;
+  let since = performance.now();
+  let hiddenAt = 0;
+  const mark = () => {
+    try {
+      sessionStorage.setItem(SEEN_KEY, String(Date.now()));
+    } catch {}
+  };
+  const resumed = (awayMs: number) => sendEvent({ type: "tab_resumed", choiceId: String(Math.round(awayMs / 60000)) });
+  // 탭 저장소(sessionStorage)는 브라우저가 탭을 되살려도 남는다. 마지막으로 본 시각이 30분보다 오래면 되살아난 탭이다
+  try {
+    const seen = Number(sessionStorage.getItem(SEEN_KEY));
+    if (seen && Date.now() - seen > RESUME_AFTER_MS) resumed(Date.now() - seen);
+  } catch {}
+  mark();
   const send = () => {
     if (sent) return;
     sent = true;
-    const seconds = Math.round(performance.now() / 1000);
+    const seconds = Math.round((performance.now() - since) / 1000);
     // 오래 열어 둔 탭을 다음 날 닫으면 그날 다시 온 사람처럼 기록이 남는다. 머문 시간으로 볼 수 없는 긴 값은 보내지 않는다
     if (seconds <= LEAVE_MAX_SECONDS) sendEvent({ type: "page_left", choiceId: String(seconds) });
   };
-  window.addEventListener("pagehide", send);
+  window.addEventListener("pagehide", () => {
+    send();
+    mark();
+  });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") send();
+    if (document.visibilityState === "hidden") {
+      send();
+      mark();
+      hiddenAt = Date.now();
+      return;
+    }
+    if (hiddenAt && Date.now() - hiddenAt > RESUME_AFTER_MS) {
+      resumed(Date.now() - hiddenAt);
+      sent = false;
+      since = performance.now();
+    }
+    hiddenAt = 0;
+    mark();
   });
 }
 
