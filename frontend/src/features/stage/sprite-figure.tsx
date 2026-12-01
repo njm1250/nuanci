@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import type { CastId, Placement, PropId, Worn } from "./types";
+import { SPRITE_VERSION } from "./sprite-version";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
 // 숨쉬기·동작·표정 프레임이 128칸 정사각형으로 한 장에 들어 있고, 설명이 어느 칸이 무엇인지 적는다
@@ -39,8 +40,7 @@ type WearMeta = {
 };
 
 // 도트 그림 파일은 저장소에 두지 않고(콘텐츠 비공개 원칙) 음성과 같은 CDN의 /sprites 아래에 올린다. 로컬 개발은 public/sprites에서 읽는다.
-// 그림을 다시 올리면 SPRITE_VERSION을 바꿔 브라우저·CDN 캐시를 비켜 간다
-const SPRITE_VERSION = "20261130b";
+// 그림을 다시 올리면 sprite-version.ts의 SPRITE_VERSION을 바꿔 브라우저·CDN 캐시를 비켜 간다
 export const sprite = (path: string) => `${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/${path}?v=${SPRITE_VERSION}`;
 
 // 아직 받는 중인 도트 그림 수. 장면 목록 썸네일은 이 수가 0이 된 뒤에 찍는다(CDN에서 받는 동안 찍으면 3D 대체 그림이 찍혀 기기에 남았다)
