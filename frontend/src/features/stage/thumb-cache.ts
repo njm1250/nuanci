@@ -2,11 +2,13 @@
 
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import type { StageSpec } from "./types";
+import { SPRITE_VERSION } from "./sprite-version";
 
 // 장면 목록 카드에 쓰는 무대 썸네일. 화면 밖 무대 하나(thumb-studio)가 차례로 그려 그림으로 남기고, 이 기기에 저장해 두어 다음에 와도 다시 그리지 않는다.
-// 다 그려 둔 뒤에는 three.js를 받지 않아도 되게, 그리는 쪽과 파일을 나눈다. 무대 그림이 바뀌면 VERSION을 올려 예전 그림을 버린다
-const VERSION = 9;
-const KEY = `nuanci.thumbs.v${VERSION}`;
+// 다 그려 둔 뒤에는 three.js를 받지 않아도 되게, 그리는 쪽과 파일을 나눈다. 무대 코드가 바뀌면 VERSION을, 도트 그림을 다시 올리면 SPRITE_VERSION을
+// 올리고, 둘 중 하나라도 바뀌면 키가 달라져 예전 썸네일을 버린다(저녁 그림을 바꿔도 예전 썸네일이 남았다)
+const VERSION = 10;
+const KEY = `nuanci.thumbs.v${VERSION}-${SPRITE_VERSION}`;
 
 type Job = { key: string; spec: StageSpec };
 
@@ -19,7 +21,8 @@ function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
-    localStorage.removeItem(`nuanci.thumbs.v${VERSION - 1}`);
+    // 지금 키가 아닌 예전 썸네일은 모두 지운다(버전이 여러 번 바뀌어도 남지 않게)
+    for (const k of Object.keys(localStorage)) if (k.startsWith("nuanci.thumbs.") && k !== KEY) localStorage.removeItem(k);
     const raw = localStorage.getItem(KEY);
     if (raw) Object.entries(JSON.parse(raw) as Record<string, string>).forEach(([k, v]) => urls.set(k, v));
   } catch {}
