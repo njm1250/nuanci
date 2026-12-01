@@ -61,6 +61,14 @@ left join metrics.choice ch on ch.scene_id = e.scene_id and ch.step = e.step and
 
 -- 방문자의 하루 한 줄: 그날 어디까지 갔나. 떠난 기록(page_left)만 있는 날은 방문으로 치지 않는다(탭을 다음 날 닫으면 생긴다)
 create view metrics.visitor_day as
+with ev as (
+  -- 되살아난 탭(tab_resumed) 앞뒤 10초 안의 화면 열기는 브라우저가 예전 탭을 다시 불러온 것이라 사람이 연 것으로 보지 않는다
+  select e.*, exists (
+    select 1 from metrics.event t
+    where t.visitor_id = e.visitor_id and t.type = 'tab_resumed' and t.ts between e.ts - interval '10 seconds' and e.ts + interval '10 seconds'
+  ) near_resume
+  from metrics.event e
+)
 select e.visitor_id, e."day", min(e.ts) first_ts, bool_or(e.on_first_day) is_new, max(e.channel) channel, max(e.os) os, max(e.device) device,
   (bool_or(e.type = 'page_engaged') or bool_or(e.type = 'choice_selected')) touched,
   bool_or(e.type = 'choice_selected') picked,
@@ -71,10 +79,17 @@ select e.visitor_id, e."day", min(e.ts) first_ts, bool_or(e.on_first_day) is_new
   count(*) filter (where e.type = 'alternative_viewed') alt_views,
   bool_or(e.type = 'next_clicked') clicked_next,
   bool_or(e.type = 'free_line_opened') opened_free,
-  max(case when e.type = 'page_left' and e.choice_id ~ '^[0-9]+$' then e.choice_id::int end) left_after_sec
-from metrics.event e
+  max(case when e.type = 'page_left' and e.choice_id ~ '^[0-9]+$' then e.choice_id::int end) left_after_sec,
+  -- 그날이 되살아난 탭에서 시작했나: tab_resumed가 있거나, 화면을 연 기록 없이 다른 기록만 있다(어제 열어 둔 탭)
+  (bool_or(e.type = 'tab_resumed') or not bool_or(e.type in ('home_viewed', 'scene_viewed'))) resumed
+from ev e
 group by 1, 2
-having bool_or(e.type <> 'page_left');
+-- 방문으로 치지 않는 날: 떠난·되살아난 기록만 있는 날, 그리고 탭이 되살아났는데 장면을 열지도(되살아남이 다시 불러온 화면은 빼고) 고르지도 않은 날.
+-- 열어 둔 탭이 깨어난 것이 '다시 와서 아무것도 안 하고 나감'으로 잡혀 재방문 이탈률을 부풀렸다(2026-12-01)
+having bool_or(e.type not in ('page_left', 'tab_resumed'))
+  and (bool_or(e.type = 'choice_selected')
+    or bool_or(e.type = 'scene_viewed' and not e.near_resume)
+    or not (bool_or(e.type = 'tab_resumed') or not bool_or(e.type in ('home_viewed', 'scene_viewed'))));
 
 -- 질문마다 그 사람이 처음 고른 보기(다른 보기 눌러 보기는 뺀다)
 create view metrics.first_pick as
