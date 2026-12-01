@@ -207,10 +207,11 @@ export function SpriteFigure({
   talkKey?: number;
   talkFor?: number;
 }) {
-  const sit = placement.posture === "sit";
+  // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
+  const [missing, setMissing] = useState<string[]>([]);
+  const sit = placement.posture === "sit" && !missing.includes(`${id}-sit`);
   const name = sit ? `${id}-sit` : id;
   const tint = useTint(plate?.tint);
-  const [missing, setMissing] = useState<string | null>(null);
   const [sprite, setSprite] = useState<{ meta: SpriteMeta; texture: THREE.Texture } | null>(null);
   // 칸을 바꿀 때마다 텍스처 offset을 고쳐 쓴다. 상태 값은 고칠 수 없어서 같은 텍스처를 ref로도 들고 있는다
   const tex = useRef<THREE.Texture | null>(null);
@@ -222,7 +223,7 @@ export function SpriteFigure({
     let hand: THREE.Texture | null = null;
     loadSprite(name).then((s) => {
       if (!alive) return;
-      if (!s) return setMissing(name);
+      if (!s) return setMissing((m) => (m.includes(name) ? m : [...m, name]));
       const rows = Math.ceil(s.meta.count / s.meta.cols);
       texture = s.texture.clone();
       texture.repeat.set(1 / s.meta.cols, 1 / rows);
@@ -463,7 +464,7 @@ export function SpriteFigure({
     }
   });
 
-  if (missing === name) return <>{fallback}</>;
+  if (missing.includes(name)) return <>{fallback}</>;
   return (
     <group>
       {ground && baseY === 0 && !sit && (
