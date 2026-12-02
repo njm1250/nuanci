@@ -18,6 +18,8 @@ import type { PropId, StageSpec } from "./types";
 
 const EDGE = 8;
 const BUBBLE_MAX = 208;
+// 생각 풍선이 옆 풍선이 비운 자리를 빌려 넓힐 때의 최대 너비. 생각 풍선 클래스의 max-w-[14rem]과 같다
+const THINK_MAX = 224;
 // 도트 인물과 함께 쓸 세트 외곽선 색. 인물 외곽선(진갈색)보다 한 단계 밝게 둬서 인물이 앞에 서 보이게 한다
 const SET_OUTLINE = "#3a2118";
 
@@ -156,7 +158,12 @@ function Anchors({
     }
     const both = Boolean(slots.current.me.bubble && slots.current.partner.bubble);
     const mid = (xs.me + xs.partner) / 2;
-    for (const who of ["me", "partner"] as const) {
+    // 두 풍선이 함께 뜨면 한쪽은 자기 절반 안에 먼저 두고, 다른 쪽(속마음 생각 풍선, 아니면 상대)은 먼저 둔 풍선이 실제로 차지한 곳 바로 옆까지 넓힌다.
+    // 절반으로만 나누면 짧은 "Cheer up!" 옆의 긴 속마음이 좁은 칸에서 네 줄로 늘어나 무대 위로 넘치고, 아래로 밀려 상대 얼굴을 가렸다
+    const thinks = (who: Who) => slots.current[who].bubble?.dataset.think === "1";
+    const order: Who[] = thinks("me") && !thinks("partner") ? ["partner", "me"] : ["me", "partner"];
+    let placed: { who: Who; left: number; right: number } | null = null;
+    for (const who of order) {
       const bubble = slots.current[who].bubble;
       if (watched.current[who] !== bubble) {
         if (watched.current[who]) observer?.unobserve(watched.current[who]);
@@ -164,8 +171,18 @@ function Anchors({
         watched.current[who] = bubble;
       }
       if (!bubble) continue;
-      const [from, to] = !both ? [EDGE, width - EDGE] : who === "me" ? [EDGE, mid - EDGE / 2] : [mid + EDGE / 2, width - EDGE];
-      const maxW = both ? `${Math.max(96, Math.floor(Math.min((to - from) / scale, BUBBLE_MAX)))}px` : null;
+      const borrow = both && placed !== null;
+      const [from, to] = !both
+        ? [EDGE, width - EDGE]
+        : borrow
+          ? who === "me"
+            ? [EDGE, Math.max(mid, placed!.left) - EDGE / 2]
+            : [Math.min(mid, placed!.right) + EDGE / 2, width - EDGE]
+          : who === "me"
+            ? [EDGE, mid - EDGE / 2]
+            : [mid + EDGE / 2, width - EDGE];
+      const cap = borrow && thinks(who) ? THINK_MAX : BUBBLE_MAX;
+      const maxW = both ? `${Math.max(96, Math.floor(Math.min((to - from) / scale, cap)))}px` : null;
       const maxChanged = setStyle(bubble, "max-width", maxW);
       // max-width가 방금 바뀌었거나 처음 뜬 말풍선은 캐시 대신 현재 너비를 직접 잰다
       const w = maxChanged ? bubble.offsetWidth : (widths.get(bubble) ?? bubble.offsetWidth);
@@ -176,10 +193,14 @@ function Anchors({
       const inner = Math.min(Math.max(-w / 2, (from - x) / scale), (to - x) / scale - w);
       const left = Math.max(hardMin, Math.min(inner, hardMax));
       setStyle(bubble, "left", `${left}px`);
-      // 키 큰 캐릭터 위로 두 줄짜리 말풍선이 뜨면 무대 위로 잘리지 않게 아래로 내려 머리와 살짝 겹치게 둔다
+      placed = { who, left: x + left * scale, right: x + (left + w) * scale };
+      // 키 큰 캐릭터 위로 두 줄짜리 말풍선이 뜨면 무대 위로 잘리지 않게 아래로 내려 머리와 살짝 겹치게 둔다.
+      // 이때 꼬리는 머리를 가리킬 자리가 없어 풍선 글자 위에 겹쳐 보이므로 숨긴다
       const h = maxChanged ? bubble.offsetHeight : (heights.get(bubble) ?? bubble.offsetHeight);
       const top = ys[who] - (BUBBLE_GAP + h) * scale;
-      setStyle(bubble, "bottom", top < EDGE / 2 ? `${BUBBLE_GAP - (EDGE / 2 - top) / scale}px` : null);
+      const pushed = top < EDGE / 2;
+      setStyle(bubble, "bottom", pushed ? `${BUBBLE_GAP - (EDGE / 2 - top) / scale}px` : null);
+      slots.current[who].wrap?.querySelectorAll<HTMLElement>("[data-tail]").forEach((t) => setStyle(t, "visibility", pushed ? "hidden" : null));
     }
   });
   return null;
@@ -471,8 +492,8 @@ export function PixelStage({
             )}
             {!think && (
               <>
-                <span className="absolute bottom-[5px] left-0 h-[5px] w-[10px] -translate-x-1/2 bg-white" />
-                <span className="absolute bottom-[1px] left-0 h-[5px] w-[4px] -translate-x-1/2 bg-white" />
+                <span data-tail className="absolute bottom-[5px] left-0 h-[5px] w-[10px] -translate-x-1/2 bg-white" />
+                <span data-tail className="absolute bottom-[1px] left-0 h-[5px] w-[4px] -translate-x-1/2 bg-white" />
               </>
             )}
           </div>
@@ -480,11 +501,11 @@ export function PixelStage({
             <>
               {/* 꼬리는 머리 쪽으로 갈수록 작아지는 도트 동그라미 두 개 */}
               {/* 선은 풍선 몸통과 같은 1칸 굵기 */}
-              <svg aria-hidden width="10" height="7" viewBox="0 0 10 7" shapeRendering="crispEdges" className="absolute bottom-[4px] left-0 -translate-x-1/2">
+              <svg data-tail aria-hidden width="10" height="7" viewBox="0 0 10 7" shapeRendering="crispEdges" className="absolute bottom-[4px] left-0 -translate-x-1/2">
                 <path d="M3 0h4v1H3zM1 1h2v1H1zM7 1h2v1H7zM0 2h1v3H0zM9 2h1v3H9zM1 5h2v1H1zM7 5h2v1H7zM3 6h4v1H3z" fill="var(--color-ink-fixed)" />
                 <path d="M3 1h4v1H3zM1 2h8v3H1zM3 5h4v1H3z" fill="var(--blue-100)" />
               </svg>
-              <svg aria-hidden width="6" height="5" viewBox="0 0 6 5" shapeRendering="crispEdges" className="absolute -bottom-[3px] left-[5px]">
+              <svg data-tail aria-hidden width="6" height="5" viewBox="0 0 6 5" shapeRendering="crispEdges" className="absolute -bottom-[3px] left-[5px]">
                 <path d="M1 0h4v1H1zM0 1h1v3H0zM5 1h1v3H5zM1 4h4v1H1z" fill="var(--color-ink-fixed)" />
                 <path d="M1 1h4v3H1z" fill="var(--blue-100)" />
               </svg>
