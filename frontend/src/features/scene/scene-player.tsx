@@ -36,7 +36,7 @@ import { upNext, type OrderItem } from "./collections";
 import { nextAskOf } from "./next-ask";
 import { completeRunScene, recordRunPick, RUN_SIZE, runPosition, useRun } from "./run";
 import { RunChip } from "./run-ui";
-import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_PARAM, SHARE_PARAM, takeEntry, track, uuid, watchEngagement, type TrackEvent, hasAnswered, markAnswered, onAnswered } from "./track";
+import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_PARAM, SHARE_PARAM, takeEntry, track, uuid, visitorId, watchEngagement, type TrackEvent, hasAnswered, markAnswered, onAnswered } from "./track";
 import { FreeLineSlot, type FreeLine } from "./free-line";
 import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } from "./use-scene-flow";
 import { BoldQuoted, NowLast } from "./emphasis";
@@ -54,6 +54,9 @@ preloadStage();
 const NO_REWARDS: ReturnType<typeof usePendingRewards> = [];
 // 장면을 보는 동안 바뀌지 않는 브라우저 값(주소)을 읽을 때 쓴다
 const noSubscribe = () => () => {};
+// 장면 끝 다음 버튼 예고 실험. 방문자 id 첫 글자(16진수)가 홀수인 사람에게는 예고 없이 "다음 장면"만 보여 준다.
+// 같은 사람은 늘 같은 묶음이고, 서버에 남는 방문자 id의 홀짝으로 두 묶음의 장면 끝 → 다음 장면 비율을 비교한다
+const withoutTeaser = () => parseInt(visitorId()[0], 16) % 2 === 1;
 
 // 모바일 무대 높이와, 아래 글 칸이 무대 바닥을 덮는 깊이. 고르는 칸(질문·보기 셋)이 작은 폰에서도 한 화면에 들어오게 화면 높이에서 빼서 정하고,
 // 덮는 깊이는 인물 발밑(무대 가운데에서 약 100px 아래)을 넘지 않게 무대 높이의 절반에서 110px을 뺀다
@@ -192,7 +195,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     };
   }, [needAsk]);
   const own = next && fetched?.id === next.id ? fetched : null;
-  const teaser = guessed ? guessTeaser : (own?.teaser ?? null);
+  const hideTeaser = useSyncExternalStore(noSubscribe, withoutTeaser, () => false);
+  const teaser = hideTeaser ? null : guessed ? guessTeaser : (own?.teaser ?? null);
   const nextAsk = guessed ? guessAsk : (own?.nextAsk ?? null);
   const look = useHeroLook();
   // 첫 장면 뒤 무대 위 모습 고르기(동물의 숲식 대화 선택지). off → ask(엔딩 컷 뒤) → done(고른 직후 한마디) → off
