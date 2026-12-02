@@ -60,6 +60,7 @@ export function ThinkCloud({ className = "", children, ref }: { className?: stri
         box.current = el;
         ref?.(el);
       }}
+      data-think="1"
       className={`isolate ${className}`}
     >
       <svg aria-hidden width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} shapeRendering="crispEdges" className="absolute left-0 top-0 -z-10">
