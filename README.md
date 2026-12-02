@@ -70,25 +70,30 @@ flowchart LR
 | **AI · 음성** | Gemini API(자유 입력 판정과 반응), ElevenLabs(캐릭터 목소리) |
 | **Infra** | Vercel, AWS Lightsail, S3 · CloudFront, Docker Compose, Caddy, GitHub Actions |
 
-## 판단과 코드 위치
+## 주요 설계
 
-| 문제 | 판단 | 코드 |
-|---|---|---|
-| 첫 방문자 대부분이 질문 화면에 들어오기 전 소개 페이지에서 이탈함 | 홈 주소로 온 첫 방문자에게는 서버에서 첫 질문 화면으로 응답하고, 재방문자와 검색 엔진 봇 요청에는 기존 화면을 유지함. 빌드 단계에서 첫 화면 HTML에 질문이 서버 렌더링되었는지 검사해 SSR이 누락된 채 다시 배포되는 일을 막음 | [`proxy.ts`](frontend/src/proxy.ts), [`check-first-html.mjs`](frontend/scripts/check-first-html.mjs) |
-| Next.js 서버 캐시를 전체 단위로만 무효화할 수 있어 장면 하나를 고쳐도 백엔드에 155회 재요청하고, 백엔드 장애 시 장면 조회까지 중단됨 | 공개 장면을 정적 JSON으로 만들어 해시 기반 불변 URL로 S3·CloudFront에 발행해, 수정 1건당 재요청을 3회로 줄이고 백엔드가 멈춰도 조회를 유지함. 발행 작업은 장면 저장과 같은 트랜잭션에 기록하고(Outbox), 최신 버전 포인터는 S3 조건부 쓰기로 갱신해 늦게 끝난 발행 작업이 새 버전을 덮어쓰는 일을 막음 | [`ContentPublisher.kt`](backend/src/main/kotlin/com/nuanci/scene/ContentPublisher.kt), [`ContentStore.kt`](backend/src/main/kotlin/com/nuanci/scene/ContentStore.kt) |
-| 직접 입력한 영어에 상대가 반응하기까지 중앙값 5.4초가 걸림 | 기존 보기와 같은 표현인지 분류하는 호출과 반응 생성 호출을 병렬로 시작해 응답 시간을 중앙값 4.1초로 줄임(운영, 같은 입력 121건). 전체 대기 시간이 15초를 넘으면 대기를 중단하고 다시 말해 보도록 안내함 | [`FreeLineFlow.kt`](backend/src/main/kotlin/com/nuanci/ai/freeline/FreeLineFlow.kt), [`eval-free-line.py`](scripts/eval-free-line.py) |
-| 봇 방문이 첫 방문 이탈에 섞여 지표가 부풀려짐 | 상호작용 없는 방문을 일괄 제외하면 실제 사용자의 이탈까지 집계에서 빠지므로, 실제 브라우저가 보낼 수 없는 요청 헤더 조합만 봇으로 판정함 | [`ClientKind.kt`](backend/src/main/kotlin/com/nuanci/event/ClientKind.kt) |
-| AI로 지표 SQL을 작성할 때마다 봇 제외 여부와 집계 단위가 달라짐 | 집계 기준을 DB 뷰 한곳에 정의하고, 조회 전용 역할에는 뷰 읽기 권한만 부여함 | [`R__metrics_views.sql`](backend/src/main/resources/db/migration/R__metrics_views.sql) |
+- **첫 화면:** 처음 온 사람은 홈 주소에서 소개 페이지 대신 첫 장면을 바로 받습니다. 재방문자와 검색 엔진 봇에는 원래 홈을 보여 줍니다. 첫 화면은 서버에서 렌더링하고, 빌드할 때 첫 화면 HTML에 질문이 들어 있는지 검사합니다. → [`proxy.ts`](frontend/src/proxy.ts), [`check-first-html.mjs`](frontend/scripts/check-first-html.mjs)
+- **장면 읽기 경로:** 공개한 장면은 해시 기반 불변 URL의 정적 JSON으로 S3·CloudFront에 발행해, 백엔드가 멈춰도 장면을 읽을 수 있습니다. 발행 작업은 장면 저장과 같은 트랜잭션에 기록하고(Outbox), 최신 버전 포인터는 S3 조건부 쓰기로 갱신해 늦게 끝난 발행이 새 버전을 덮어쓰지 않게 합니다. → [`ContentPublisher.kt`](backend/src/main/kotlin/com/nuanci/scene/ContentPublisher.kt), [`ContentStore.kt`](backend/src/main/kotlin/com/nuanci/scene/ContentStore.kt)
+- **직접 입력한 영어:** 기존 보기와 같은 표현인지 분류하는 호출과 상대의 반응을 생성하는 호출을 병렬로 실행하고, 전체 대기가 15초를 넘으면 다시 말해 보도록 안내합니다. → [`FreeLineFlow.kt`](backend/src/main/kotlin/com/nuanci/ai/freeline/FreeLineFlow.kt)
+- **지표:** 실제 브라우저가 보낼 수 없는 요청 헤더 조합을 봇으로 판정해 이용 지표에서 뺍니다. 집계 기준(봇·내부 방문 제외, 사람 수와 횟수)은 `metrics` 스키마의 DB 뷰 한곳에 두고, 조회 전용 역할에는 뷰 읽기 권한만 부여합니다. → [`ClientKind.kt`](backend/src/main/kotlin/com/nuanci/event/ClientKind.kt), [`R__metrics_views.sql`](backend/src/main/resources/db/migration/R__metrics_views.sql)
 
-## AI 코딩 에이전트와 일하는 방식
+## 로컬에서 실행
 
-자연어 규칙은 컨텍스트가 길어지면 누락되지만 검사는 매번 강제되므로, 같은 교정이 반복되면 문서를 늘리지 않고 해당 규칙을 검사로 옮깁니다.
+Docker, JDK 21, Node 22가 필요합니다.
 
-- **반복된 지적을 린트 규칙으로:** 커스텀 ESLint 규칙으로 다섯 가지를 막습니다. 지연 시간 0의 `setTimeout`으로 순서 문제를 덮는 임시방편, 훅 의존성 검사를 끄는 주석, 반투명 구분선, 주 버튼 색 남용, CSS 그리드 넘침입니다. 관리자 코드가 사용자 번들에 섞이지 않도록 import도 제한합니다. 오류 메시지에 대체 방법을 적어 에이전트가 검사를 끄지 않고 원인을 고치도록 유도합니다. → [`eslint.config.mjs`](frontend/eslint.config.mjs)
-- **통합 테스트:** API는 Testcontainers로 띄운 PostgreSQL에서 테스트합니다. → [`backend/src/test`](backend/src/test)
-- **배포 관문:** 백엔드 테스트, 타입 검사, 린트를 통과해야 운영에 배포하고, 배포 뒤 헬스 체크로 기동을 확인합니다. AWS 권한은 장기 키 대신 OIDC 역할로 받습니다. → [`ci-cd.yml`](.github/workflows/ci-cd.yml)
-- **작업 단위:** 작업 하나를 워크트리 하나, PR 하나, 스쿼시 커밋 하나로 묶어 커밋 기록만으로 무엇을 왜 바꿨는지 파악할 수 있도록 합니다. → [`flow.sh`](scripts/flow.sh)
-- **생성과 검수 분리:** 모델은 자기 결과에 편향되거나 다른 모델의 의견에 쉽게 동조하므로, 여러 회사의 모델에서 독립적으로 받은 답을 익명으로 교차 검토합니다. 최종 결정은 다수결이 아니라 근거와 사용자 데이터로 내립니다.
+```bash
+cp frontend/.env.example frontend/.env.local
+(cd frontend && npm ci)
+scripts/dev.sh up      # PostgreSQL(compose.yaml), Spring Boot :8080, Next.js :3000
+scripts/dev.sh seed    # 예시 장면 8개를 초안으로 올림. /admin(기본 admin / admin)에서 공개
+```
+
+## 개발 규칙
+
+- **작업 흐름:** 작업 하나를 워크트리 하나, PR 하나, 스쿼시 커밋 하나로 묶습니다. → [`flow.sh`](scripts/flow.sh)
+- **검사:** 코딩 에이전트와 함께 작업하므로, 리뷰에서 같은 지적이 반복되면 문서에 적는 대신 린트 규칙으로 옮기고 오류 메시지에 대신 쓸 방법을 적습니다. 디자인 토큰 밖의 색과 글자 크기, 관리자 코드의 사용자 번들 유입도 린트에서 막습니다. → [`eslint.config.mjs`](frontend/eslint.config.mjs)
+- **테스트:** API는 Testcontainers로 띄운 PostgreSQL에서 통합 테스트합니다. → [`backend/src/test`](backend/src/test)
+- **배포:** 백엔드 테스트, 타입 검사, 린트를 통과하면 main에서 운영으로 배포하고, 헬스 체크로 기동을 확인합니다. AWS 권한은 OIDC 역할로 받습니다. → [`ci-cd.yml`](.github/workflows/ci-cd.yml)
 
 <details>
 <summary><b>프로젝트 구조</b></summary>
