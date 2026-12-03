@@ -460,6 +460,8 @@ export function PixelStage({
   );
   const ground = set.floor ?? C.floor;
   const partnerSpeech = state?.partnerSpeaks ?? state?.partnerSays ?? state?.partnerLine;
+  // 소리 내어 하는 말만. 속마음(생각 풍선)일 때는 도트 인물이 입을 움직이지 않는다
+  const partnerSpoken = state?.partnerSpeaks ?? (state?.partnerSays ? undefined : state?.partnerLine);
   const busy = useBusy(spec, state, reduced);
   const { box, dpr } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
@@ -468,8 +470,17 @@ export function PixelStage({
 
   // think는 생각 풍선. 말풍선(흰 바탕, 계단 모서리, 뾰족한 꼬리)과 같은 도트 결이되, 위·아래가 도트 구름 혹으로 울퉁불퉁한 테두리(ThinkCloud), 옅은 회청색 바탕, 작아지는 도트 동그라미 꼬리로 갈라 보이게 그린다.
   // 무대 위 말풍선이라 밤 화면에서도 같은 색을 쓴다
-  const bubble = (who: Who, text: React.ReactNode, key: string, think = false) => (
+  const bubble = (who: Who, text: React.ReactNode, key: string, think = false, mark?: React.ReactNode) => (
     <div ref={(el) => void (slots.current[who].wrap = el)} className="absolute left-0 top-0">
+      {mark && (
+        <div style={scaled} className="origin-top-left">
+          {/* 반응 표시는 머리 위 기준점에서 바깥쪽(무대 가장자리 쪽) 머리 옆에 붙인다. 말풍선은 기준점 위에 뜨니 같이 떠도 겹치지 않는다.
+              예전에는 말풍선이 있으면 표시를 숨겨서, 반응 대사가 붙는 대부분의 반응에서 표시가 나오지 않았다 */}
+          <div key={`mark-${state?.reaction}-${state?.partnerKey}`} className="absolute bottom-[-10px] left-[18px] animate-pop">
+            {mark}
+          </div>
+        </div>
+      )}
       {text && (
         <div style={scaled} className="origin-top-left">
         {/* 말풍선은 꼬리(머리 위 기준점)에서 톡 튀어나오고, 생각 풍선은 조금 느리게 떠오른다. 움직임으로도 말과 생각이 갈린다 */}
@@ -583,7 +594,8 @@ export function PixelStage({
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
             talkKey={state?.talkKey ?? 0}
-            talkFor={talkSeconds(state?.meLine)}
+            talkLine={state?.meLine}
+            voice="me"
           />
         ) : (
           meFigure
@@ -604,8 +616,9 @@ export function PixelStage({
             prop={state?.partnerProp}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
-            talkKey={lineKey(partnerSpeech)}
-            talkFor={talkSeconds(partnerSpeech)}
+            talkKey={lineKey(partnerSpoken)}
+            talkLine={partnerSpoken}
+            voice="partner"
           />
         ) : (
           partnerFigure
@@ -642,7 +655,7 @@ export function PixelStage({
                   )
                 : bubble("me", state.meTurn ? <TypingDots /> : null, "turn")}
           {state.partnerSpeaks ? (
-            bubble("partner", <SpeakText text={state.partnerSpeaks} mood={state.reaction} />, `speaks-${state.partnerKey}`)
+            bubble("partner", <SpeakText text={state.partnerSpeaks} mood={state.reaction} />, `speaks-${state.partnerKey}`, false, symbol)
           ) : state.partnerSays ? (
             bubble(
               "partner",
@@ -651,15 +664,10 @@ export function PixelStage({
               </>,
               `says-${state.partnerKey}`,
               true,
+              symbol,
             )
           ) : symbol ? (
-            <div ref={(el) => void (slots.current.partner.wrap = el)} className="absolute left-0 top-0">
-              <div style={scaled} className="origin-top-left">
-                <div key={`${state.reaction}-${state.partnerKey}`} className="absolute bottom-0 left-0 -translate-x-1/2 animate-pop">
-                  {symbol}
-                </div>
-              </div>
-            </div>
+            bubble("partner", null, "mark", false, symbol)
           ) : (
             bubble("partner", state.partnerLine, state.partnerLine ?? "")
           )}

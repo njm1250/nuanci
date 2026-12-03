@@ -6,6 +6,8 @@ import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
+import { speechLevel } from "@/features/scene/sfx";
+import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
 // 숨쉬기·동작·표정 프레임이 128칸 정사각형으로 한 장에 들어 있고, 설명이 어느 칸이 무엇인지 적는다
@@ -17,6 +19,8 @@ type SpriteMeta = {
   bottom: number;
   idle: { frames: number[]; fps: number };
   expressions: Partial<Record<Expression, number>>;
+  // 표정마다 숨쉬기 6칸. 없으면 표정 한 장을 그대로 둔다
+  exprIdle?: Partial<Record<Expression, number[]>>;
   // durations: 칸마다 보여 줄 시간(ms). 첫 칸(준비)과 마지막 칸(멈춤)을 조금 길게 둬서 같은 간격으로 넘기는 것보다 부드럽다. 없으면 fps로 넘긴다
   motions: Partial<Record<Motion, { frames: number[]; fps: number; loop: boolean; durations?: number[] }>>;
   // 칸마다 앞손 위치 [x, 줄]. 소품을 이 손에 쥐어 주고, 손 둘레를 소품 위에 한 번 더 그려 쥔 것처럼 보이게 한다
@@ -181,7 +185,8 @@ export function SpriteFigure({
   flatFloor = false,
   plate,
   talkKey = 0,
-  talkFor = 0,
+  talkLine,
+  voice,
 }: {
   id: CastId;
   placement: Placement;
@@ -203,9 +208,10 @@ export function SpriteFigure({
   // 배경 그림의 설명. 주면 가로 자리를 세계 좌표 대신 그림 칸 수(ppu)로 잡아 그림 속 의자·문과 맞추고,
   // 앉을 때 그림에 좌석 점이 있으면 엉덩이 점을 그 좌석에 겹친다
   plate?: PlateMeta;
-  // 말하기: talkKey가 바뀐 뒤 talkFor초 동안 입을 여닫는다(3D 인물과 같은 값)
+  // 말하기: talkKey가 바뀌면 talkLine을 말한다. voice(내 쪽·상대 쪽) 말소리가 나고 있으면 그 소리 크기로, 없으면 글자 박자로 입을 여닫는다
   talkKey?: number;
-  talkFor?: number;
+  talkLine?: string;
+  voice?: "me" | "partner";
 }) {
   // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
   const [missing, setMissing] = useState<string[]>([]);
@@ -300,6 +306,8 @@ export function SpriteFigure({
   const shadow = useRef<THREE.Mesh>(null);
   const started = useRef({ key: motionKey, at: 0 });
   const talking = useRef({ key: talkKey, at: -99 });
+  const beats = useMemo(() => mouthBeats(talkLine ?? ""), [talkLine]);
+  const meter = useRef(newMouthMeter());
   // 다음 깜빡임 시각(초). 사람마다 2.5~5.5초 사이로 흩어 둘이 동시에 깜빡이지 않게 한다
   const nextBlink = useRef(0);
   const scratch = useRef(new THREE.Vector3());
@@ -319,6 +327,9 @@ export function SpriteFigure({
     // 지금 보여 줄 칸: 동작 중이면 동작 칸, 끝났으면 표정, 표정이 없으면 숨쉬기
     const rest = () => {
       const face = expression && expression !== "neutral" ? meta.expressions[expression] : undefined;
+      // 표정이 떠 있는 동안에도 숨은 쉰다. 표정 한 장으로 멈춰 있으면 반응하는 내내 사진처럼 굳어 보였다
+      const breath = expression && !reduced ? meta.exprIdle?.[expression] : undefined;
+      if (breath?.length) return breath[Math.floor(now * meta.idle.fps) % breath.length];
       if (face !== undefined) return face;
       return reduced ? meta.idle.frames[0] : meta.idle.frames[Math.floor(now * meta.idle.fps) % meta.idle.frames.length];
     };
@@ -327,12 +338,11 @@ export function SpriteFigure({
     if (talking.current.key !== talkKey) talking.current = { key: talkKey, at: now };
     const resting = !(expression && expression !== "neutral") && meta.idle.frames.includes(index);
     if (resting && !reduced) {
-      const t = now - talking.current.at;
       const mouth = meta.talk?.[String(index)];
-      if (mouth && talkKey > 0 && t < talkFor) {
-        // 입: 벌림 → 조금 → 닫힘 → 조금 을 초당 10번 넘긴다
-        const step = Math.floor(t * 10) % 4;
-        index = step === 0 ? mouth[0] : step === 2 ? index : mouth[1];
+      const level = voice ? speechLevel(voice) : -1;
+      const shape = !mouth ? 0 : level >= 0 ? mouthFromLevel(meter.current, level, now) : talkKey > 0 ? mouthAt(beats, now - talking.current.at) : 0;
+      if (mouth && shape > 0) {
+        index = shape === 2 ? mouth[0] : mouth[1];
       } else if (meta.blink?.[String(index)] !== undefined) {
         if (nextBlink.current === 0 || now > nextBlink.current + 0.13) nextBlink.current = now + (nextBlink.current === 0 ? 1 : 2.5) + Math.random() * 3;
         if (now >= nextBlink.current) index = meta.blink[String(index)];
