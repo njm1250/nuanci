@@ -19,6 +19,8 @@ type SpriteMeta = {
   bottom: number;
   idle: { frames: number[]; fps: number };
   expressions: Partial<Record<Expression, number>>;
+  // 표정마다 숨쉬기 6칸. 없으면 표정 한 장을 그대로 둔다
+  exprIdle?: Partial<Record<Expression, number[]>>;
   // durations: 칸마다 보여 줄 시간(ms). 첫 칸(준비)과 마지막 칸(멈춤)을 조금 길게 둬서 같은 간격으로 넘기는 것보다 부드럽다. 없으면 fps로 넘긴다
   motions: Partial<Record<Motion, { frames: number[]; fps: number; loop: boolean; durations?: number[] }>>;
   // 칸마다 앞손 위치 [x, 줄]. 소품을 이 손에 쥐어 주고, 손 둘레를 소품 위에 한 번 더 그려 쥔 것처럼 보이게 한다
@@ -325,6 +327,9 @@ export function SpriteFigure({
     // 지금 보여 줄 칸: 동작 중이면 동작 칸, 끝났으면 표정, 표정이 없으면 숨쉬기
     const rest = () => {
       const face = expression && expression !== "neutral" ? meta.expressions[expression] : undefined;
+      // 표정이 떠 있는 동안에도 숨은 쉰다. 표정 한 장으로 멈춰 있으면 반응하는 내내 사진처럼 굳어 보였다
+      const breath = expression && !reduced ? meta.exprIdle?.[expression] : undefined;
+      if (breath?.length) return breath[Math.floor(now * meta.idle.fps) % breath.length];
       if (face !== undefined) return face;
       return reduced ? meta.idle.frames[0] : meta.idle.frames[Math.floor(now * meta.idle.fps) % meta.idle.frames.length];
     };
