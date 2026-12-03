@@ -6,6 +6,7 @@ import { QueryChart } from "./query-chart";
 export type Board = {
   since: string;
   days: number;
+  board: AdminChart["board"];
   charts: { chart: AdminChart; result: QueryResult | null; error: string | null }[];
 };
 
@@ -22,6 +23,7 @@ export function ChartBoard({ board }: { board: Board }) {
     <>
       <p className="adm-muted adm-board-since">
         {board.days === 0 ? "전체 기간" : `${board.since}부터 오늘까지`}
+        {board.board === "experiment" && " · 실험 차트는 각 실험 시작일 이전 기록을 세지 않습니다"}
       </p>
       <div className="adm-board">
         {board.charts.map(({ chart, result, error }, i) => (

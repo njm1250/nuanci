@@ -25,7 +25,11 @@ data class AdminChart(
 	val yCol: String?,
 	val splitCol: String?,
 	val width: Int,
+	val board: String,
 )
+
+// 보드 탭: main(기본 지표), experiment(A/B 실험), segment(유입 경로·기기별). 콘솔에서 새로 저장하면 main에 들어간다
+const val BOARDS = "main|experiment|segment"
 
 // 열 이름은 조회 결과의 열 이름 그대로다. yCol의 "*"는 숫자 열 전체를 나란히 그린다는 뜻이다
 data class SaveChart(
@@ -37,10 +41,12 @@ data class SaveChart(
 	@field:Size(max = 100) val yCol: String? = null,
 	@field:Size(max = 100) val splitCol: String? = null,
 	@field:Min(1) @field:Max(4) val width: Int = 2,
+	// 비우면 새 차트는 main, 고칠 때는 원래 탭을 그대로 둔다
+	@field:Pattern(regexp = BOARDS) val board: String? = null,
 )
 
 data class BoardChart(val chart: AdminChart, val result: QueryResult?, val error: String?)
-data class Board(val since: String, val days: Int, val charts: List<BoardChart>)
+data class Board(val since: String, val days: Int, val board: String, val charts: List<BoardChart>)
 
 // 어드민 보드: 저장한 조회를 차트 설정과 함께 모아 한 화면에서 같은 기간으로 본다(ADR 0045)
 @RestController
@@ -64,12 +70,17 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 
 	// 차트를 모두 실행한다. 한 차트의 SQL이 틀려도 그 칸에만 오류를 보여 주고 나머지는 그린다
 	@GetMapping("/board")
-	fun board(@RequestParam(defaultValue = "14") days: Int, @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) auth: String?): Board {
+	fun board(
+		@RequestParam(defaultValue = "14") days: Int,
+		@RequestParam(defaultValue = "main") @Pattern(regexp = BOARDS) b: String,
+		@RequestHeader(HttpHeaders.AUTHORIZATION, required = false) auth: String?,
+	): Board {
 		sessions.require(auth)
+		if (!Regex(BOARDS).matches(b)) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "없는 보드예요")
 		val period = days.coerceIn(0, 3650)
-		val charts = all()
+		val charts = all(b)
 		val runs = runner.runAll(charts.map { it.sql }, period)
-		return Board(QueryRunner.since(period).toString(), period, charts.zip(runs) { c, r -> BoardChart(c, r.result, r.error) })
+		return Board(QueryRunner.since(period).toString(), period, b, charts.zip(runs) { c, r -> BoardChart(c, r.result, r.error) })
 	}
 
 	@PostMapping
@@ -78,8 +89,8 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 		sessions.require(auth)
 		val id = jdbc.sql(
 			"""
-			insert into admin_chart (title, description, sql, kind, x_col, y_col, split_col, width, sort_order)
-			values (:title, :description, :sql, :kind, :x, :y, :split, :width, coalesce((select max(sort_order) from admin_chart), 0) + 10)
+			insert into admin_chart (title, description, sql, kind, x_col, y_col, split_col, width, board, sort_order)
+			values (:title, :description, :sql, :kind, :x, :y, :split, :width, coalesce(:board, 'main'), coalesce((select max(sort_order) from admin_chart), 0) + 10)
 			returning id
 			""",
 		).params(params(req)).query(Long::class.java).single()
@@ -92,7 +103,7 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 		val n = jdbc.sql(
 			"""
 			update admin_chart set title = :title, description = :description, sql = :sql, kind = :kind, x_col = :x, y_col = :y, split_col = :split,
-			  width = :width, updated_at = now() where id = :id
+			  width = :width, board = coalesce(:board, board), updated_at = now() where id = :id
 			""",
 		).params(params(req) + ("id" to id)).update()
 		if (n == 0) throw ResponseStatusException(HttpStatus.NOT_FOUND, "차트가 없어요")
@@ -106,12 +117,13 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 		jdbc.sql("delete from admin_chart where id = :id").param("id", id).update()
 	}
 
-	// 바로 앞이나 뒤 차트와 자리를 바꾼다
+	// 같은 탭 안에서 바로 앞이나 뒤 차트와 자리를 바꾼다. 돌려주는 목록도 그 탭의 차트다
 	@PostMapping("/{id}/move")
 	@Transactional
 	fun move(@PathVariable id: Long, @RequestParam @Pattern(regexp = "up|down") dir: String, @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) auth: String?): List<AdminChart> {
 		sessions.require(auth)
-		val order = jdbc.sql("select id, sort_order from admin_chart order by sort_order, id").query { rs, _ -> rs.getLong(1) to rs.getInt(2) }.list()
+		val board = find(id).board
+		val order = jdbc.sql("select id, sort_order from admin_chart where board = :b order by sort_order, id").param("b", board).query { rs, _ -> rs.getLong(1) to rs.getInt(2) }.list()
 		val at = order.indexOfFirst { it.first == id }
 		if (at < 0) throw ResponseStatusException(HttpStatus.NOT_FOUND, "차트가 없어요")
 		val other = if (dir == "up") at - 1 else at + 1
@@ -121,15 +133,18 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 			jdbc.sql("update admin_chart set sort_order = :o where id = :id").param("o", (other + 1) * 10).param("id", id).update()
 			jdbc.sql("update admin_chart set sort_order = :o where id = :id").param("o", (at + 1) * 10).param("id", order[other].first).update()
 		}
-		return all()
+		return all(board)
 	}
 
 	private fun params(req: SaveChart) = mapOf(
 		"title" to req.title.trim(), "description" to req.description?.trim()?.ifEmpty { null }, "sql" to req.sql.trim(), "kind" to req.kind,
-		"x" to req.xCol?.ifBlank { null }, "y" to req.yCol?.ifBlank { null }, "split" to req.splitCol?.ifBlank { null }, "width" to req.width,
+		"x" to req.xCol?.ifBlank { null }, "y" to req.yCol?.ifBlank { null }, "split" to req.splitCol?.ifBlank { null }, "width" to req.width, "board" to req.board,
 	)
 
 	private fun all(): List<AdminChart> = jdbc.sql("select * from admin_chart order by sort_order, id").query(::chart).list()
+
+	private fun all(board: String): List<AdminChart> =
+		jdbc.sql("select * from admin_chart where board = :b order by sort_order, id").param("b", board).query(::chart).list()
 
 	private fun find(id: Long): AdminChart =
 		jdbc.sql("select * from admin_chart where id = :id").param("id", id).query(::chart).optional()
@@ -137,6 +152,6 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 
 	private fun chart(rs: java.sql.ResultSet, @Suppress("UNUSED_PARAMETER") n: Int) = AdminChart(
 		rs.getLong("id"), rs.getString("title"), rs.getString("description"), rs.getString("sql"), rs.getString("kind"),
-		rs.getString("x_col"), rs.getString("y_col"), rs.getString("split_col"), rs.getInt("width"),
+		rs.getString("x_col"), rs.getString("y_col"), rs.getString("split_col"), rs.getInt("width"), rs.getString("board"),
 	)
 }
