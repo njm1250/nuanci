@@ -17,7 +17,7 @@
 
 <div align="center">
   <h3>맞게 말했는데, 왜 다르게 들릴까?</h3>
-  <p>첫 영상을 올리는 친구에게 힘내라고 했을 뿐인데, 친구는 "나 우울해 보여?"라고 되물어요.<br>단어도 문법도 틀리지 않았어요. 말에는 그 문화의 생각 습관이 담겨 있어서,<br>같은 마음도 영어에서는 다른 말로 건네야 할 때가 있어요.</p>
+  <br>
   <img src=".github/readme/stage-demo.gif" alt="도트 무대: 'Fighting!'에 친구가 싸우자는 말로 알아듣고, 'Cheer up!'에 우울해 보이냐고 되묻고, 'You got this!'에 신나서 업로드하는 장면" width="72%">
 </div>
 
@@ -25,7 +25,7 @@
 
 <div align="center">
   <h3>골라 보면 알아요</h3>
-  <p>고른 말에 따라 상대의 반응이 달라지고, 왜 그렇게 들렸는지는 물론 다른 말을 했을 때의 반응도 볼 수 있어요.<br>세 장면을 끝내면 내 영어가 어떻게 들리는 편인지 나오고, 만난 표현은 상황별로 모여요.</p>
+  <br>
   <img src=".github/readme/play.gif" alt="장면 플레이: 'Fighting!'을 고른 뒤 'Cheer up!', 'You got this!'를 차례로 눌러 반응과 해설을 비교하는 화면" width="27%">
   <img src=".github/readme/run-result.webp" alt="영어 말투 보고서: '콩글리시가 섞여 엉뚱하게 들리는 편이에요', 6번 중 3번 의도대로 들림" width="27%">
   <img src=".github/readme/expressions.webp" alt="표현 모음: 모은 표현 비율, 상황별 탭, 처음 고른 말과 자연스러운 표현을 나란히 둔 카드" width="27%">
@@ -42,9 +42,6 @@
 </details>
 
 <br>
-
-<p align="center"><sub>2026.10.23 공개 · 1인 개발·운영 (기획, 서버, 웹, 콘텐츠 제작)</sub></p>
-
 <br>
 
 ## 기술 스택
