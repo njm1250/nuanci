@@ -663,7 +663,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const wrapUp = () => {
     if (!fanfared.current) {
       sfx.clear();
-      send({ type: "wrap_viewed" });
+      // 다음 장면이 있으면 하단 다음 버튼이 뜬다. 예고 실험에서 버튼까지 닿은 사람(분모)을 이 표시로 센다
+      send({ type: "wrap_viewed", choiceId: next ? "next" : "last" });
     }
     fanfared.current = true;
     setWrapped(true);
@@ -682,7 +683,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   };
   const goNext = (e: React.MouseEvent) => {
     if (holdForEnding(e)) return;
-    send({ type: "next_clicked" });
+    // 예고 실험: 하단 버튼에서 눌렀는지, 그때 예고가 보였는지 남긴다. 정리 화면의 다음 장면 카드 클릭(card)과 나눠 센다
+    send({ type: "next_clicked", choiceId: teaser ? "button_teaser" : "button_plain" });
     keptNew.forEach((i) => send({ type: "reward_equipped", choiceId: i.id }));
   };
 
@@ -942,7 +944,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               pickedIds={pickedIdsAll}
               nextAsk={nextAsk}
               askAt={ending && !reduced ? PUNCH_AT + PUNCH_HOLD : 600}
-              onNext={() => send({ type: "next_clicked" })}
+              onNext={() => send({ type: "next_clicked", choiceId: "card" })}
               runOn={runOn}
               order={order}
               onRunShared={() => send({ type: "share_link_copied", choiceId: "run" })}
@@ -1235,7 +1237,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               </BlockButton>
             ) : f.done ? (
               next ? (
-                <BlockLink href={`/scenes/${next.number}`} entry="next" primary reading={Boolean(teaser)} onClick={goNext}>
+                <BlockLink href={`/scenes/${next.number}`} entry="next" primary reading onClick={goNext}>
                   {teaser ?? "다음 장면"}
                 </BlockLink>
               ) : (

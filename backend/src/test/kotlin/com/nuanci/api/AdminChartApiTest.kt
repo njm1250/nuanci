@@ -28,10 +28,17 @@ class AdminChartApiTest {
 	fun `보드의 기본 차트는 조회 전용 역할로 지표 뷰를 읽어 모두 오류 없이 돈다`() {
 		val token = mvc.adminToken()
 		mvc.get("/api/admin/charts/board?days=14").andExpect { status { isUnauthorized() } }
-		val board = mapper.readTree(mvc.get("/api/admin/charts/board?days=0") { header("Authorization", "Bearer $token") }.andReturn().response.contentAsString)
-		val charts = board.path("charts")
-		assertTrue(charts.size() >= 18)
-		charts.forEach { assertTrue(it.path("error").isNull, "${it.path("chart").path("title").asString()}: ${it.path("error").asString()}") }
+		// 탭마다 기본 차트가 있고, 모두 오류 없이 돈다
+		for ((b, least) in listOf("main" to 18, "experiment" to 5, "segment" to 5)) {
+			val board = mapper.readTree(mvc.get("/api/admin/charts/board?days=0&b=$b") { header("Authorization", "Bearer $token") }.andReturn().response.contentAsString)
+			val charts = board.path("charts")
+			assertTrue(charts.size() >= least, "$b: ${charts.size()}")
+			charts.forEach {
+				assertEquals(b, it.path("chart").path("board").asString())
+				assertTrue(it.path("error").isNull, "${it.path("chart").path("title").asString()}: ${it.path("error").asString()}")
+			}
+		}
+		mvc.get("/api/admin/charts/board?b=nope") { header("Authorization", "Bearer $token") }.andExpect { status { isBadRequest() } }
 	}
 
 	@Test

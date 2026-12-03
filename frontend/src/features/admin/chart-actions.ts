@@ -15,6 +15,7 @@ export type AdminChart = {
   yCol: string | null;
   splitCol: string | null;
   width: number;
+  board: "main" | "experiment" | "segment";
 };
 export type SaveChartState = { error?: string } | null;
 
@@ -45,8 +46,9 @@ export async function saveChart(_: SaveChartState, form: FormData): Promise<Save
     const err = await res.json().catch(() => ({}));
     return { error: err.message ?? `저장하지 못했습니다 (${res.status})` };
   }
+  const saved = (await res.json().catch(() => null)) as AdminChart | null;
   revalidatePath("/admin/board");
-  redirect("/admin/board");
+  redirect(`/admin/board?b=${saved?.board ?? "main"}`);
 }
 
 export async function deleteChart(form: FormData) {
