@@ -108,6 +108,10 @@ const rawCache = new Map<SfxName, Promise<ArrayBuffer | null>>();
 const clipCache = new Map<SfxName, Promise<DecodedClip | null>>();
 const readyClips = new Map<SfxName, DecodedClip>();
 let activeSpeechStop: (() => void) | null = null;
+// 말소리(음성·웅얼거림)만 따로 거쳐 가는 소리 크기 측정기. 무대 인물이 이 크기로 입을 여닫는다
+let meter: AnalyserNode | null = null;
+let meterBuf: Float32Array<ArrayBuffer> | null = null;
+let talker: "me" | "partner" | null = null;
 
 function enabledSnapshot() {
   try {
@@ -188,6 +192,19 @@ function createAudio() {
   limiter.attack.value = 0.002;
   limiter.release.value = 0.06;
   master.connect(limiter).connect(ctx.destination);
+  meter = ctx.createAnalyser();
+  meter.fftSize = 512;
+  meterBuf = new Float32Array(meter.fftSize);
+  meter.connect(master);
+}
+
+// 지금 그 사람의 말소리 크기(0~1). 그 사람 말소리가 걸려 있지 않으면(소리를 껐거나 음성이 없는 대사) -1이라, 무대는 글자 박자로 입을 움직인다
+export function speechLevel(who: "me" | "partner"): number {
+  if (talker !== who || !meter || !meterBuf) return -1;
+  meter.getFloatTimeDomainData(meterBuf);
+  let sum = 0;
+  for (let i = 0; i < meterBuf.length; i++) sum += meterBuf[i] * meterBuf[i];
+  return Math.sqrt(sum / meterBuf.length);
 }
 
 function audio() {
@@ -419,8 +436,9 @@ function voiceBuffer(c: AudioContext, file: string) {
 const VOICE_FADE_IN = 0.03;
 const VOICE_FADE_OUT = 0.12;
 
-function playVoice(c: AudioContext, v: VoiceEntry): () => void {
+function playVoice(c: AudioContext, v: VoiceEntry, who: "me" | "partner"): () => void {
   let stopped = false;
+  talker = who;
   let src: AudioBufferSourceNode | null = null;
   let gain: GainNode | null = null;
   const cancel = () => {
@@ -436,22 +454,27 @@ function playVoice(c: AudioContext, v: VoiceEntry): () => void {
       } catch {}
     }
     if (activeSpeechStop === cancel) activeSpeechStop = null;
+    if (talker === who) talker = null;
   };
   activeSpeechStop = cancel;
   const p = voiceBuffer(c, v.file);
   const requestedAt = performance.now();
   void p.then((buf) => {
     // 받아 오는 사이 다음 대사로 넘어갔거나 너무 늦었으면 틀지 않는다
-    if (!buf || stopped || !master || !enabledSnapshot() || performance.now() - requestedAt > 1500) return;
+    if (!buf || stopped || !master || !enabledSnapshot() || performance.now() - requestedAt > 1500) {
+      if (!stopped && talker === who) talker = null;
+      return;
+    }
     src = c.createBufferSource();
     src.buffer = buf;
     gain = c.createGain();
     const now = c.currentTime;
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(1, now + VOICE_FADE_IN);
-    src.connect(gain).connect(master);
+    src.connect(gain).connect(meter ?? master);
     src.onended = () => {
       if (activeSpeechStop === cancel) activeSpeechStop = null;
+      if (talker === who) talker = null;
       stopped = true;
     };
     src.start(now, v.at / 1000, v.ms / 1000);
@@ -465,17 +488,18 @@ function say(speaker: string | undefined, line: string): () => void {
   const c = v ? audio() : null;
   if (!v || !c) return () => {};
   stopSpeech();
-  return playVoice(c, v);
+  return playVoice(c, v, "me");
 }
 
 // 대사가 뜨면 문장 길이만큼 성대 음절 버퍼를 억양에 맞춰 재생하고, 다음 대사로 넘기면 즉시 끊는 정리 함수를 돌려준다.
 // 그 대사의 실제 음성이 있으면 웅얼거림 대신 음성을 튼다
 function blip(kind: "partner" | "me" | "mochi" | "narration", line = "", speaker?: string): () => void {
   stopSpeech();
+  talker = null;
   const v = kind === "me" || kind === "partner" ? voiceOf(speaker, line) : null;
   if (v) {
     const vc = audio();
-    return vc ? playVoice(vc, v) : () => {};
+    return vc ? playVoice(vc, v, kind as "me" | "partner") : () => {};
   }
   if (kind === "narration" || line === "……") {
     playClip("tap", { vol: 0.16, rate: 0.78 });
@@ -493,7 +517,9 @@ function blip(kind: "partner" | "me" | "mochi" | "narration", line = "", speaker
 
   const speechBus = c.createGain();
   speechBus.gain.value = 1;
-  speechBus.connect(master);
+  const who = kind === "me" || kind === "partner" ? kind : null;
+  talker = who;
+  speechBus.connect(who && meter ? meter : master);
   const sources: AudioBufferSourceNode[] = [];
 
   let stopped = false;

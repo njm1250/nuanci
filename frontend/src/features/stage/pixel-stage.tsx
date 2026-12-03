@@ -460,6 +460,8 @@ export function PixelStage({
   );
   const ground = set.floor ?? C.floor;
   const partnerSpeech = state?.partnerSpeaks ?? state?.partnerSays ?? state?.partnerLine;
+  // 소리 내어 하는 말만. 속마음(생각 풍선)일 때는 도트 인물이 입을 움직이지 않는다
+  const partnerSpoken = state?.partnerSpeaks ?? (state?.partnerSays ? undefined : state?.partnerLine);
   const busy = useBusy(spec, state, reduced);
   const { box, dpr } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
@@ -583,7 +585,8 @@ export function PixelStage({
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
             talkKey={state?.talkKey ?? 0}
-            talkFor={talkSeconds(state?.meLine)}
+            talkLine={state?.meLine}
+            voice="me"
           />
         ) : (
           meFigure
@@ -604,8 +607,9 @@ export function PixelStage({
             prop={state?.partnerProp}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
-            talkKey={lineKey(partnerSpeech)}
-            talkFor={talkSeconds(partnerSpeech)}
+            talkKey={lineKey(partnerSpoken)}
+            talkLine={partnerSpoken}
+            voice="partner"
           />
         ) : (
           partnerFigure
