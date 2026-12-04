@@ -347,7 +347,6 @@ export function ExpressionBook({
                       </div>
                       <EntryLink href={`/scenes/${entry.number}`} entry="home" className="flex min-h-11 shrink-0 items-center gap-1 px-1 font-label text-ui text-fg-muted hover:text-fg">
                         다시 하기
-                        <Arrow />
                       </EntryLink>
                     </div>
                     <ul className="divide-y divide-line bg-card">

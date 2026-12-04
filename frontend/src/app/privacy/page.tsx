@@ -162,7 +162,7 @@ export default function PrivacyPage() {
         <p>
           개인정보 보호 업무 및 관련 고충 처리는 nuanci 운영자가 담당합니다. 개인정보 관련 문의, 권리 행사 및 피해 구제 요청은 <Contact email={email} />를 통해 접수할 수 있습니다.
         </p>
-        <InquiryButton className="mt-3 inline-flex min-h-11 items-center border-2 border-current px-3 font-semibold">개인정보 문의하기 ›</InquiryButton>
+        <InquiryButton className="mt-3 inline-flex min-h-11 items-center border-2 border-current px-3 font-semibold">개인정보 문의하기</InquiryButton>
       </section>
 
       <section>

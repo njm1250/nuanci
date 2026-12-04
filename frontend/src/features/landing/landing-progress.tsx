@@ -275,9 +275,6 @@ export function SceneRow({
         </span>
       )}
       {fresh && <NewChip />}
-      <span aria-hidden className="shrink-0 -translate-x-1 opacity-0 transition duration-fast group-hover:translate-x-0 group-hover:opacity-100">
-        <Arrow />
-      </span>
     </EntryLink>
   );
 }
@@ -357,7 +354,6 @@ function UnlockBubble({ progress, walked }: { progress: Progress; walked: number
     >
       <span className="blk flex items-center gap-1.5 whitespace-nowrap bg-white px-2.5 py-1.5 text-note font-bold leading-none text-ink-fixed">
         {from + 1}~{progress.openEnd}화가 열렸어!
-        <Arrow />
       </span>
     </Link>
   );
@@ -501,7 +497,6 @@ export function NextGoal() {
       <span className="flex min-h-11 shrink-0 items-center gap-1.5 border-2 border-ink bg-card px-3 font-label text-ui text-ink group-hover:bg-surface">
         {unseen && !box && <span aria-label="새 물건" className="size-2 bg-pink" />}
         {box ? "열기" : "아지트"}
-        <Arrow />
       </span>
     </Link>
   );

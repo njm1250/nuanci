@@ -74,7 +74,7 @@ export function AttractReel({ beats }: { beats: ReelBeat[] }) {
       </p>
       {said && (
         <p key={`punch-${step.n}`} className="absolute bottom-2 left-2 animate-rise [animation-delay:400ms] border-2 border-ink bg-white px-2 py-1 font-label text-ui leading-none text-ink">
-          → {beat.punch}
+          {beat.punch}
         </p>
       )}
       {!reduced && (

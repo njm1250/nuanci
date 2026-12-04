@@ -315,7 +315,6 @@ export function MePanel({ ranks }: { ranks: RankRule[] }) {
         </Link>
         <button type="button" onClick={() => openInquiry()} className={rowClass}>
           문의 / 오류 제보
-          <Arrow />
         </button>
       </Section>
 

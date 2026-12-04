@@ -10,14 +10,6 @@ import { useVoice, VOICE_MIN } from "./voice";
 // 사원증 아래 바코드 막대 너비(도트)
 const BARCODE = [2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 1, 2, 3, 1, 2, 1, 1, 3, 2, 1, 2];
 
-function Arrow() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 5 5" shapeRendering="crispEdges" aria-hidden className="fill-current">
-      <path d="M1 0h1v1h1v1h1v1h-1v1h-1v1h-1z" />
-    </svg>
-  );
-}
-
 // 진행 체계 하나로 모은 "내 영어 말투" 카드. 사원증 모양은 그대로 두고, 직급 대신 내 영어가 상대에게 어떻게 들리는 편인지 적는다.
 // compact는 재방문 홈 옆 칸에 두는 작은 판이고, 내 정보 화면에서는 숫자까지 다 보여 준다
 export function VoiceCard({ compact = false, name }: { compact?: boolean; name?: string }) {
@@ -58,7 +50,6 @@ export function VoiceCard({ compact = false, name }: { compact?: boolean; name?:
       {compact ? (
         <Link href="/me" className="flex min-h-11 items-center justify-between gap-3 px-4 text-ui text-ink-muted hover:text-ink">
           자세히 보기
-          <Arrow />
         </Link>
       ) : (
         <div aria-hidden className="flex h-9 items-stretch gap-[2px] px-4 py-2">
