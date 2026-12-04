@@ -308,7 +308,7 @@ function Review({ questions, picks }: { questions: TestQuestion[]; picks: number
                       <p className="mt-2 text-note text-ink-muted">
                         <span className="text-meta text-ink-subtle">내 답 </span>
                         {c ? <span className="font-line text-body">{c.line}</span> : "시간 초과"}
-                        {c && c.verdict !== "good" && <span className="block text-meta text-ink-subtle">→ {c.reaction}</span>}
+                        {c && c.verdict !== "good" && <span className="block text-meta text-ink-subtle">상대 반응 {c.reaction}</span>}
                       </p>
                       {good && (
                         <p className="mt-3">

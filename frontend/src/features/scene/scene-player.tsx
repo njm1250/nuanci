@@ -40,7 +40,7 @@ import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_
 import { FreeLineSlot, type FreeLine } from "./free-line";
 import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } from "./use-scene-flow";
 import { BoldQuoted, NowLast } from "./emphasis";
-import { TrapChip, BURSTS, SoundToggle, MochiAsk, Arrow, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta } from "./scene-parts";
+import { TrapChip, BURSTS, SoundToggle, MochiAsk, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta } from "./scene-parts";
 import { REACT_AFTER, REACT_AFTER_IMAGINE, STREAK_DELAY, AFTER_STREAK, PRIZE_MS, stagePrize, PrizeNote, WrapUp } from "./wrap-up";
 import { beatMs, BeatDots, LeadRecap } from "./beat-log";
 import { quotedIntent, spoken } from "@/features/collection/pairs";
@@ -753,7 +753,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
         {/* 모바일은 머리줄과 무대를 검은 띠로 묶고, 데스크톱은 다른 화면처럼 머리줄만 화면 너비로 검게 둔다 */}
         <div className="shrink-0 md:contents">
         <header className="relative isolate flex h-14 shrink-0 items-center gap-2 bg-ink px-4 font-label text-ui text-fg md:col-span-2 md:h-16 md:bg-transparent md:px-0 md:before:absolute md:before:inset-y-0 md:before:left-1/2 md:before:-z-10 md:before:w-screen md:before:-translate-x-1/2 md:before:bg-ink">
-          {/* 다른 화면 머리줄과 같은 마크+글자 로고. 첫 방문 중에는 소개 화면으로 간다(LogoLink) */}
+          {/* 다른 화면 머리줄과 같은 마크+글자 로고. 누르면 홈으로 간다(LogoLink) */}
           {preview ? (
             <Link href={`/admin/scenes/${scene.id}`} className="-ml-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
               <span className="logo">검수</span>
@@ -1157,7 +1157,6 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                         className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
-                                        <Arrow />
                                       </button>
                                     )}
                                   </span>

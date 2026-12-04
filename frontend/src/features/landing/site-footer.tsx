@@ -18,7 +18,7 @@ export function SiteFooter() {
             <span className="block text-body font-semibold">이상한 영어를 발견했나요?</span>
             <span className="mt-0.5 block text-meta text-fg-subtle">알려 주시면 바로 고칠게요</span>
           </span>
-          <span className="shrink-0 font-label text-ui text-pink">알려 주기 ›</span>
+          <span className="shrink-0 font-label text-ui text-pink">알려 주기</span>
         </span>
       </button>
       <div className="border-t border-surface-strong pt-3 md:flex md:items-center md:justify-between md:gap-4 md:pt-4">

@@ -150,7 +150,6 @@ function AllOpenNotice({ done }: { done: number }) {
         <span className="blk-frame-sm block animate-pop">
           <span className="blk flex items-center gap-1.5 whitespace-nowrap bg-white px-2.5 py-1.5 text-note font-bold leading-none text-ink-fixed">
             이제 모든 장면이 열려 있어!
-            <Arrow />
           </span>
         </span>
       </Link>
