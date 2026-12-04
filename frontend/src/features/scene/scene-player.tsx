@@ -1064,12 +1064,15 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                 key={`chip-${c.id}`}
                                 type="button"
                                 onClick={() => play(c)}
-                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? ", 들어 봄" : ""}`}
+                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? `, ${heardAs(c)}` : ""}`}
                                 aria-current={active ? "true" : undefined}
-                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center gap-2 border-2 border-ink px-3 transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
+                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center border-2 border-ink px-3 py-1 text-left transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
                               >
-                                <span aria-hidden className={`size-2.5 shrink-0 border-2 ${active ? "border-white" : "border-ink"} ${seen ? VERDICTS[c.verdict].color : ""}`} />
-                                <span className="truncate font-line text-ui">{c.line}</span>
+                                {/* 판정 색 칸만으로는 처음 보는 사람이 뜻을 몰랐다. 들어 본 말은 어떻게 들렸는지를 글로, 안 해 본 말은 안 해 봤다고 적는다 */}
+                                <span className="min-w-0">
+                                  <span className="block truncate font-line text-ui leading-tight">{c.line}</span>
+                                  <span className={`block truncate text-meta leading-tight ${active ? "text-white/75" : "text-ink-subtle"}`}>{seen ? heardAs(c) : "아직 안 해 봄"}</span>
+                                </span>
                               </button>
                             );
                           })}
