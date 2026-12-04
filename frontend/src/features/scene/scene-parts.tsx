@@ -211,7 +211,7 @@ export function ResultBody({
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
           </span>
         )}
-        {!active && revealed && <span className="mt-1 block text-meta text-ink-subtle">→ {heardAs(choice)}</span>}
+        {!active && revealed && <span className="mt-1 block text-meta text-ink-subtle">{heardAs(choice)}</span>}
         {meta && (friend || (revealed && (mine || (share ?? 0) > 0))) && <PickMeta mine={mine} friend={friend} share={revealed ? share : undefined} className="mt-1.5" />}
       </span>
     </span>
