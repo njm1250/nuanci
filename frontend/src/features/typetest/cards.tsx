@@ -51,7 +51,7 @@ export function typeCard(type: TypeId) {
             <Tail />
           </Block>
         </div>
-        <Cta>너는 무슨 유형? 8문제 →</Cta>
+        <Cta>너는 무슨 유형? 8문제</Cta>
       </div>
     </>,
   );

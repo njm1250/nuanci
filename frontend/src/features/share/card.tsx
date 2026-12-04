@@ -151,7 +151,7 @@ export function homeCard() {
           <div style={{ display: "flex", marginTop: 20, fontSize: 28, lineHeight: 1.4, color: SUBTLE }}>영어 보기를 고르면 상대 속마음이 보여요</div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <Cta>가입 없이 1분 →</Cta>
+          <Cta>가입 없이 1분</Cta>
           <Mochi scale={6} style={{ marginLeft: 36, marginBottom: -8 }} />
         </div>
       </div>
@@ -196,7 +196,7 @@ export function devCard() {
           <div style={{ display: "flex", marginTop: 18, fontSize: 26, lineHeight: 1.4, color: SUBTLE }}>리뷰 댓글 한 줄이 어떻게 들리는지</div>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <Cta>개발자용 10문제 →</Cta>
+          <Cta>개발자용 10문제</Cta>
           <Mochi scale={6} style={{ marginLeft: 36, marginBottom: -8 }} />
         </div>
       </div>
@@ -240,7 +240,7 @@ export function sceneCard({ title, partnerName, partnerLine, intent }: SceneCard
           <div style={{ display: "flex", marginTop: 44, fontSize: 24, color: SUBTLE }}>내가 하고 싶은 말</div>
           <div style={{ display: "block", marginTop: 8, fontSize: fit(intent, [[18, 48], [28, 42], [999, 36]]), lineHeight: 1.3, lineClamp: 2, wordBreak: "keep-all" }}>{intent}</div>
         </div>
-        <Cta>너라면 뭐라고 할래? →</Cta>
+        <Cta>너라면 뭐라고 할래?</Cta>
       </div>
       <div style={{ position: "absolute", right: 76, bottom: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Block bg={ACCENT} style={{ padding: "2px 26px 0", fontSize: 68, marginBottom: 30 }}>
