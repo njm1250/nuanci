@@ -14,7 +14,8 @@ export async function generateStaticParams() {
 }
 
 const titleOf = (e: LearnEntry) => `「${e.ko}」 영어로? ${e.right.line.replace(/[.!?]+$/, "")}`;
-const descriptionOf = (e: LearnEntry) => `${e.wrongs[0].line} 대신 ${e.right.line} — ${e.right.why}`;
+// 검색 결과에 보이는 설명문. 줄표(—)로 잇지 않고 문장으로 끊는다(줄표는 AI가 쓴 글의 대표적인 습관이다)
+const descriptionOf = (e: LearnEntry) => `${e.wrongs[0].line} 대신 ${e.right.line}. ${e.right.why}`;
 
 export async function generateMetadata({ params }: PageProps<"/learn/[slug]">): Promise<Metadata> {
   const e = await getLearnEntry((await params).slug);
