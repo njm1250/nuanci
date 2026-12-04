@@ -88,7 +88,7 @@ const CLOSE_UP_SOLO = 2200;
 // 큰 오해에서 구석 얼굴 컷인 대신 배경을 걷은 반응 컷신을 쓴다. 끄면 예전 컷인으로 돌아간다
 const REACTION_SHOT = true;
 // 다른 말 비교를 무대 위 "다시 감기" 버튼 줄로 한다. 끄면 예전처럼 결과 카드 위 칩 줄(모바일)로 돌아간다
-const STAGE_REPLAY = true;
+const STAGE_REPLAY = false;
 const MOCHI_TUCK_LIFT = "max-md:bottom-[calc(var(--stage-tuck)+2.25rem)]";
 
 
@@ -1128,12 +1128,15 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                 key={`chip-${c.id}`}
                                 type="button"
                                 onClick={() => play(c)}
-                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? ", 들어 봄" : ""}`}
+                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? `, ${heardAs(c)}` : ""}`}
                                 aria-current={active ? "true" : undefined}
-                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center gap-2 border-2 border-ink px-3 transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
+                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center border-2 border-ink px-3 py-1 text-left transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
                               >
-                                <span aria-hidden className={`size-2.5 shrink-0 border-2 ${active ? "border-white" : "border-ink"} ${seen ? VERDICTS[c.verdict].color : ""}`} />
-                                <span className="truncate font-line text-ui">{c.line}</span>
+                                {/* 판정 색 칸만으로는 처음 보는 사람이 뜻을 몰랐다. 들어 본 말은 어떻게 들렸는지를 글로, 안 해 본 말은 안 해 봤다고 적는다 */}
+                                <span className="min-w-0">
+                                  <span className="block truncate font-line text-ui leading-tight">{c.line}</span>
+                                  <span className={`block truncate text-meta leading-tight ${active ? "text-white/75" : "text-ink-subtle"}`}>{seen ? heardAs(c) : "아직 안 해 봄"}</span>
+                                </span>
                               </button>
                             );
                           })}
