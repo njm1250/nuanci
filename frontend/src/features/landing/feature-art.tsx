@@ -37,7 +37,7 @@ export function TalkArt({ partnerName, partnerLine, choices }: { partnerName: st
         <div className={`absolute border-2 border-ink bg-card ${layout === "compact" ? "inset-x-4 top-4 p-3.5 pt-4" : "inset-x-7 top-7 p-4 pt-5"}`}>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5">
             <SpeakerTag>{partnerName}</SpeakerTag>
-            <div className="border-l-[3px] border-ink pl-3 font-line text-say leading-snug">{partnerLine}</div>
+            <div className="font-line text-say leading-snug">{partnerLine}</div>
           </div>
           <div className="mt-5 flex flex-col gap-3 bg-card">
             {choices.map((c, i) => {

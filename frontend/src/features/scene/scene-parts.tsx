@@ -47,9 +47,9 @@ export function SoundToggle() {
 export function Question({ name, line, intent, className = "" }: { name: string; line: string; intent: string; className?: string }) {
   return (
     <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-2 ${className}`}>
-      {/* 상대 대사는 대본처럼 굵은 세로줄로, 내 속마음은 점선 칸으로 둬서 "들은 영어"와 "머릿속 한국어"가 바로 갈린다 */}
+      {/* 상대 대사는 큰 영어 글자 그대로, 내 속마음은 점선 칸으로 둬서 "들은 영어"와 "머릿속 한국어"가 바로 갈린다 */}
       <SpeakerTag>{name}</SpeakerTag>
-      <p className="border-l-[3px] border-fg pl-3 font-line text-say leading-snug text-fg md:text-display-sm">{line}</p>
+      <p className="font-line text-say leading-snug text-fg md:text-display-sm">{line}</p>
       <SpeakerTag me>나</SpeakerTag>
       <p className="justify-self-start border border-dashed border-fg-subtle px-2.5 py-1.5 text-body font-semibold leading-snug text-fg">{intent}</p>
     </div>
