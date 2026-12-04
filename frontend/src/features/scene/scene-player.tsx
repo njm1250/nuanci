@@ -636,8 +636,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const freePending = fl?.outcome === "pending";
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
 
-  // 컷신: 처음 듣는 말에 상대가 반응하는 순간, 상대 얼굴로 2배 확 당겨(클로즈업) 위아래 검은 띠를 두르고 아래 글 칸을 어둡게 누른다.
-  // 결과의 웃음(상대 표정·겉말·속마음)이 화면의 주인공이 되게 한다. 속마음이 뜨고 조금 읽은 뒤(겉말이 없으면 반응 뒤 2.2초) 무대 전체로 툭 돌아온다.
+  // 반응 컷신: 처음 듣는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다(위 띠: 내 말 → 상대). 아래 글 칸은 어둡게 누른다.
+  // 결과의 웃음(상대 표정·겉말·속마음)이 화면의 주인공이 되게 한다. 속마음이 뜨고 조금 읽은 뒤(겉말이 없으면 반응 뒤 2.2초) 무대로 돌아온다. 무대를 누르면 바로 돌아온다.
   // 이미 들어 본 말을 다시 누를 때, 차분한 화면, 엔딩·대사·전환 중에는 하지 않는다
   const [cutOutKey, setCutOutKey] = useState<number | null>(null);
   const closeUpOn = partnerReacts && !repeatView && !reduced && !endingOn && !beat && !wrapped && phase !== "transition";
@@ -810,7 +810,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               오른쪽 칸 맨 위 Mochi 한마디와 같은 높이(44px 칸)에 놓이고, 아래 무대와 오른쪽 첫 칸의 윗선도 같은 줄에 온다(Mochi 줄이 1px 더 높아 간격을 5px로 둔다). 왼쪽은 "무슨 상황인지", 오른쪽은 "내가 할 일"로 나뉜다.
               무대 띠(bg-ink) 안에 두면 글자가 흰색으로 바뀌어서 띠 밖에 둔다 */}
           <p className="mb-[5px] hidden min-h-11 items-end text-body leading-snug text-fg-muted md:flex"><span><NowLast text={stageSituation.context} /></span></p>
-        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
+        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : closeUp ? () => setCutOutKey(stageKey) : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
                 무대 아래쪽 바닥은 아래 글 칸이 덮으며 올라온다(STAGE_TUCK). 데스크톱은 4:3 그대로다 */}
@@ -863,7 +863,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meThink: spoken(stageSituation.intent),
                   meTry: liveDraft || trying?.line,
                   cutIn: cutIn && !closeUp,
-                  closeUp,
+                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.verdict } : undefined,
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
               />
@@ -905,14 +905,17 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                             key={`replay-${c.id}`}
                             type="button"
                             onClick={() => play(c)}
-                            aria-label={`「${c.line}」로 다시 해 보기${seen ? ", 들어 봄" : ""}`}
-                            className="flex min-h-11 max-w-[12rem] shrink-0 items-center gap-1.5 border-2 border-ink bg-card-raised px-2.5 text-ink"
+                            aria-label={`「${c.line}」로 다시 해 보기${seen ? `, ${heardAs(c)}` : ""}`}
+                            className="flex min-h-11 max-w-[13rem] shrink-0 items-center gap-2 border-2 border-ink bg-card-raised px-2.5 py-1 text-left text-ink"
                           >
                             <svg aria-hidden width="14" height="7" viewBox="0 0 16 8" shapeRendering="crispEdges" className="shrink-0 fill-current">
                               <path d="M7 0h1v8H7V7H6V6H5V5H4V3h1V2h1V1h1zM15 0h1v8h-1V7h-1V6h-1V5h-1V3h1V2h1V1h1z" />
                             </svg>
-                            <span className="truncate font-line text-ui">{c.line}</span>
-                            {seen && <span aria-hidden className={`size-2.5 shrink-0 border-2 border-ink ${VERDICTS[c.verdict].color}`} />}
+                            {/* 색 칸만으로는 처음 보는 사람이 뜻을 몰랐다. 들어 본 말은 어떻게 들렸는지를 글로, 안 해 본 말은 안 해 봤다고 적는다 */}
+                            <span className="min-w-0">
+                              <span className="block truncate font-line text-ui leading-tight">{c.line}</span>
+                              <span className="block truncate text-meta leading-tight text-ink-subtle">{seen ? heardAs(c) : "아직 안 해 봄"}</span>
+                            </span>
                           </button>
                         );
                       })}

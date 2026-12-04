@@ -108,6 +108,10 @@
   --animate-wipe: wipe 520ms ease-in-out both;
   /* 다른 말로 다시 해 볼 때 무대가 뒤로 감기는 한 번. 도트 무대에 맞게 칸칸이 끊어 지나간다 */
   --animate-rewind: rewind 300ms steps(4, end) both;
+  /* 반응 컷신의 위아래 띠. 들어갈 때는 화면 가운데까지 닫혀 있던 띠가 칸칸이 열리고, 나올 때는 닫혔다가 무대 쪽으로 다시 열린다 */
+  --animate-shot-open: shot-open 200ms steps(4, end) both;
+  --animate-shot-shut: shot-shut 120ms steps(3, end) both;
+  --animate-shot-reveal: shot-reveal 160ms steps(4, end) both;
   /* 생각 풍선: 말풍선(pop)보다 조금 느리게, 아래에서 떠오르며 나타난다 */
   --animate-think: think-in 260ms var(--ease-snap) both;
   --animate-burst: burst 950ms steps(4, end) 70ms both;
@@ -705,6 +709,33 @@ label {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@keyframes shot-open {
+  from {
+    height: 50%;
+  }
+  to {
+    height: var(--bar-h);
+  }
+}
+
+@keyframes shot-shut {
+  from {
+    height: var(--bar-h);
+  }
+  to {
+    height: 50%;
+  }
+}
+
+@keyframes shot-reveal {
+  from {
+    height: 50%;
+  }
+  to {
+    height: 0;
   }
 }
 

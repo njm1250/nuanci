@@ -171,12 +171,12 @@ function Anchors({
       head.current.style.setProperty("--head-x", `${headAt.current.x}px`);
       head.current.style.setProperty("--head-y", `${headAt.current.y}px`);
     }
-    // 클로즈업이면 화면이 상대 머리를 축으로 2배다. 말풍선은 절반 크기로 그려(화면에서는 원래 크기) 보이는 칸(머리 기준 가로 ±1/4) 안에 둔다
-    const zoom = freezeHead ? 2 : 1;
+    // 컷신이면 화면이 상대 머리를 축으로 3배다. 말풍선은 1/3 크기로 그려(화면에서는 원래 크기) 보이는 칸(머리 기준 가로 ±1/6) 안에 둔다
+    const zoom = freezeHead ? CLOSE_UP_ZOOM : 1;
     const k = scale / zoom;
     const E = EDGE / zoom;
     const win = freezeHead
-      ? { x0: headAt.current.x - width / (2 * zoom), x1: headAt.current.x + width / (2 * zoom), y0: headAt.current.y - (CLOSE_UP_Y * height) / zoom }
+      ? { x0: headAt.current.x - width / (2 * zoom), x1: headAt.current.x + width / (2 * zoom), y0: headAt.current.y - (CLOSE_UP_Y * height - SHOT_BAR_H * scale) / zoom }
       : { x0: 0, x1: width, y0: 0 };
     const both = !freezeHead && Boolean(slots.current.me.bubble && slots.current.partner.bubble);
     const mid = (xs.me + xs.partner) / 2;
@@ -228,13 +228,64 @@ function Anchors({
   return null;
 }
 
-// 클로즈업: 상대 머리 위 기준점(--head-x, --head-y)을 축으로 2배 키운 뒤, 그 점을 무대 가로 가운데·세로 30% 자리로 옮긴다.
-// 휴대폰은 무대 아래쪽을 글 칸이 덮어서, 얼굴이 가려지지 않게 위쪽에 둔다
-const CLOSE_UP_Y = 0.3;
+// 반응 컷신: 상대 머리 위 기준점(--head-x, --head-y)을 축으로 정확히 3배 키운 뒤(도트가 번지지 않는 정수 배율), 그 점을 무대 가로 가운데·세로 20% 자리로 옮긴다.
+// 3배면 상대가 가슴 위만 화면에 차는 가슴샷이 된다. 휴대폰은 무대 아래쪽을 글 칸이 덮어서 얼굴을 위쪽에 둔다
+const CLOSE_UP_ZOOM = 3;
+const CLOSE_UP_Y = 0.2;
 const CLOSE_UP: React.CSSProperties = {
   transformOrigin: "var(--head-x, 70%) var(--head-y, 40%)",
-  transform: `translate(calc(50% - var(--head-x, 70%)), calc(${CLOSE_UP_Y * 100}% - var(--head-y, 40%))) scale(2)`,
+  transform: `translate(calc(50% - var(--head-x, 70%)), calc(${CLOSE_UP_Y * 100}% - var(--head-y, 40%))) scale(${CLOSE_UP_ZOOM})`,
 };
+// 컷신 배경(집중선). 그 말이 어떻게 닿았는지에 따라 색만 바꾼다: 다르게 들림은 밤 남색, 애매함은 회청색, 통함은 핑크
+const SHOT_PALETTE = {
+  bad: { bg: "#0b1a44", line: "#24397c" },
+  meh: { bg: "#34446c", line: "#4b5d8f" },
+  good: { bg: "#fd91cc", line: "#ffc6e5" },
+} as const;
+// 집중선: 얼굴(세로 44% 자리)에서 바깥으로 뻗는 쐐기들. 얼굴 둘레는 비워 둔다. 각도·굵기를 고정 표로 흩어 매번 같은 그림이 나온다
+const RAYS = Array.from({ length: 40 }, (_, i) => {
+  const a = (i / 40) * Math.PI * 2 + ((i * 37) % 7) * 0.012;
+  const w = 0.012 + ((i * 53) % 5) * 0.006;
+  const r0 = 105 + ((i * 29) % 4) * 14;
+  const cx = 200, cy = 140, R = 520;
+  const p = (ang: number, r: number) => `${Math.round(cx + Math.cos(ang) * r)},${Math.round(cy + Math.sin(ang) * r * 0.82)}`;
+  return `${p(a, r0)} ${p(a - w, R)} ${p(a + w, R)}`;
+});
+function ShotBackdrop({ mood }: { mood: keyof typeof SHOT_PALETTE }) {
+  const c = SHOT_PALETTE[mood];
+  return (
+    <svg aria-hidden className="absolute inset-0 size-full" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges">
+      <rect width="400" height="320" fill={c.bg} />
+      {RAYS.map((pts, i) => (
+        <polygon key={i} points={pts} fill={c.line} />
+      ))}
+    </svg>
+  );
+}
+
+// 컷신 띠의 순서: 켜지면 닫혀 있던 띠가 열리며 컷신이 보인다(on). 꺼지면 컷신 위로 띠가 닫혔다가(shut) 무대로 바뀌며 다시 열린다(reveal)
+// 컷신 위아래 띠 높이(무대 도트 칸). 말풍선은 위 띠 아래까지만 올라간다
+const SHOT_BAR_H = 20;
+type ShotPhase = "off" | "on" | "shut" | "reveal";
+const SHOT_BAR: Record<ShotPhase, string> = { off: "", on: "animate-shot-open", shut: "animate-shot-shut", reveal: "animate-shot-reveal" };
+function useShot(closeUp: StageState["closeUp"]) {
+  const on = Boolean(closeUp);
+  const [phase, setPhase] = useState<ShotPhase>("off");
+  const [was, setWas] = useState(on);
+  // 띠가 닫히는 동안(shut)에도 방금 컷신을 그대로 보여 주려고 마지막 컷신 내용을 붙잡아 둔다
+  const [kept, setKept] = useState(closeUp);
+  if (closeUp && (kept?.line !== closeUp.line || kept?.mood !== closeUp.mood || kept?.name !== closeUp.name)) setKept(closeUp);
+  if (on !== was) {
+    setWas(on);
+    setPhase(on ? "on" : "shut");
+  }
+  useEffect(() => {
+    if (phase !== "shut" && phase !== "reveal") return;
+    const t = window.setTimeout(() => setPhase(phase === "shut" ? "reveal" : "off"), phase === "shut" ? 120 : 160);
+    return () => clearTimeout(t);
+  }, [phase]);
+  return { phase, shot: phase === "on" || phase === "shut" ? kept : undefined };
+}
 
 // 컷인 칸의 크기. 무대 너비에 대한 비율과 가로세로 비율(5:4). 화면의 테두리 칸(HTML)과 그리는 칸(WebGL)이 같은 값을 쓴다
 const CUT_W = 0.3;
@@ -364,8 +415,9 @@ export type StageState = {
   meTry?: string;
   // 켜면 무대 구석 작은 칸에 상대 얼굴을 크게 한 번 더 보여 준다(컷인)
   cutIn?: boolean;
-  // 켜면 상대에게 2배로 확 당긴 클로즈업(게임 컷신)으로 끊어 보여 준다. 위아래에 검은 띠를 두른다
-  closeUp?: boolean;
+  // 반응 컷신. 주면 배경·주인공을 걷어 내고 상대만 3배 크기 가슴샷으로, 집중선 배경 위에 보여 준다.
+  // 위 띠에 무엇을 들은 반응인지(내 말 → 상대) 적는다. mood는 그 말이 어떻게 닿았는지(배경 색)
+  closeUp?: { line: string; name: string; mood: "good" | "meh" | "bad" };
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -498,8 +550,9 @@ export function PixelStage({
   const { box, dpr } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
   // 머리 위 기준점에서부터 키운다. 1배일 때는 스타일을 걸지 않아 휴대폰 무대는 전과 똑같이 그려진다
-  // 클로즈업 중에는 화면째 2배라 말풍선을 절반으로 그려 화면에서 원래 크기로 보이게 한다
-  const bubbleK = state?.closeUp ? bubbleScale / 2 : bubbleScale;
+  const { phase: shotPhase, shot } = useShot(state?.closeUp);
+  // 컷신 중에는 화면째 3배라 말풍선을 1/3로 그려 화면에서 원래 크기로 보이게 한다
+  const bubbleK = shot ? bubbleScale / CLOSE_UP_ZOOM : bubbleScale;
   const scaled = bubbleK === 1 ? undefined : { transform: `scale(${bubbleK})` };
 
   // think는 생각 풍선. 말풍선(흰 바탕, 계단 모서리, 뾰족한 꼬리)과 같은 도트 결이되, 위·아래가 도트 구름 혹으로 울퉁불퉁한 테두리(ThinkCloud), 옅은 회청색 바탕, 작아지는 도트 동그라미 꼬리로 갈라 보이게 그린다.
@@ -595,7 +648,8 @@ export function PixelStage({
     <div ref={box} className={`absolute inset-0 animate-fade overflow-hidden ${paused ? "[&_*]:[animation-play-state:paused]" : ""}`} style={{ background: plate ? plate.meta.sky : wall }}>
       {/* 클로즈업: 그림(캔버스)과 말풍선을 한 덩어리로 정확히 2배 키우고 상대 머리를 무대 가운데로 당긴다. 2배라 도트가 한 칸도 번지지 않는다.
           카메라를 당기면 도트 인물은 화면 크기를 지키느라 같이 커지지 않아서 화면째 키운다. 넘어가는 움직임 없이 툭 끊는다(게임 컷신) */}
-      <div className="absolute inset-0" style={state?.closeUp ? CLOSE_UP : undefined}>
+      {shot && <ShotBackdrop mood={shot.mood} />}
+      <div className="absolute inset-0" style={shot ? CLOSE_UP : undefined}>
       <Canvas
         flat
         frameloop={paused ? "never" : "demand"}
@@ -610,14 +664,15 @@ export function PixelStage({
         <Rig />
         {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} />}
         {busy && !paused && <Ticker />}
-        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(state.closeUp)} />}
+        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(shot)} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}
         {/* 도트 인물을 켜면 인물 그림처럼 왼쪽 위에서 오는 따뜻한 빛과, 살짝 차가운 그늘색으로 세트를 비춘다 */}
         <ambientLight intensity={evening ? 1.7 : 2.1} color={sprites ? "#eeeaff" : undefined} />
         <directionalLight position={[-3, 4, 6]} intensity={evening ? 0.9 : 1.2} color={sprites ? "#ffe9cc" : undefined} />
 
-        {scenery}
-        <group {...pickHandlers(onPick, "me")}>
+        {/* 반응 컷신에는 상대만 담는다. 배경 그림과 주인공은 숨겨 두고(지우지 않아 돌아올 때 다시 받지 않는다), 집중선 배경이 캔버스 뒤에서 비친다 */}
+        <group visible={!shot}>{scenery}</group>
+        <group visible={!shot} {...pickHandlers(onPick, "me")}>
         {sprites ? (
           <SpriteFigure
             id={HEROES[spec.hero ?? "girl"]}
@@ -713,12 +768,19 @@ export function PixelStage({
         </div>
       )}
       </div>
-      {state?.closeUp && (
-        <>
-          {/* 컷신 띠. 무대 도트 14칸 높이. 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-ink-fixed" style={{ height: `${14 * bubbleScale}px` }} />
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)]" style={{ height: `${14 * bubbleScale}px` }} />
-        </>
+      {shotPhase !== "off" && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ "--bar-h": `${SHOT_BAR_H * bubbleScale}px` } as React.CSSProperties}>
+          {/* 위 띠에는 무엇을 들은 반응인지 적는다. 왜 화면이 바뀌었는지 모르면 그냥 확대로 보였다 */}
+          <span key={`top-${shotPhase}`} className={`absolute inset-x-0 top-0 flex items-center justify-center overflow-hidden bg-ink-fixed px-3 ${SHOT_BAR[shotPhase]}`}>
+            {shot && (
+              <span className="truncate font-label text-meta text-white" style={bubbleScale > 1 ? { fontSize: `${12 * bubbleScale}px` } : undefined}>
+                내 말 “{shot.line}” → {shot.name}
+              </span>
+            )}
+          </span>
+          {/* 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
+          <span key={`bottom-${shotPhase}`} className={`absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)] ${SHOT_BAR[shotPhase]}`} />
+        </div>
       )}
     </div>
   );
