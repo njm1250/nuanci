@@ -798,7 +798,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           {/* 뜻은 소리와 나란히 머리줄 오른쪽에 스위치로 둔다. 대사가 넘어가도 자리가 그대로라 쫓기지 않고, 한 번 켜면 이 장면 동안 계속 켜져 있다.
               글자 버튼에 색만 채우면 켜진 건지 꺼진 건지 따로 읽어야 해서, 손잡이 위치와 색으로 한눈에 보이는 스위치를 쓴다(내 정보의 스위치와 같은 모양). 이름은 동작이 아니라 켜고 끄는 대상이다 */}
           <div className="ml-auto flex shrink-0 items-center">
-            {!choice && !wrapped && phase !== "transition" && (
+            {/* 고른 뒤에도 둔다. 결과 카드의 보기 아래 뜻을 이 스위치가 열고 닫는데, 고르면 스위치가 사라져 켜고 끌 수가 없었다 */}
+            {!wrapped && phase !== "transition" && (
               <button type="button" role="switch" aria-checked={showMeaning} onClick={() => setShowMeaning((v) => !v)} className="flex min-h-11 items-center gap-1.5 px-2 font-label text-ui text-fg">
                 뜻
                 <SwitchTrack on={showMeaning} knob="white" />
