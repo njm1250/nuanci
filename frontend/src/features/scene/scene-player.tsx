@@ -40,7 +40,7 @@ import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_
 import { FreeLineSlot, type FreeLine } from "./free-line";
 import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } from "./use-scene-flow";
 import { BoldQuoted, NowLast } from "./emphasis";
-import { TrapChip, BURSTS, SoundToggle, MochiAsk, Arrow, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta } from "./scene-parts";
+import { TrapChip, BURSTS, SoundToggle, MochiAsk, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta } from "./scene-parts";
 import { REACT_AFTER, REACT_AFTER_IMAGINE, STREAK_DELAY, AFTER_STREAK, PRIZE_MS, stagePrize, PrizeNote, WrapUp } from "./wrap-up";
 import { beatMs, BeatDots, LeadRecap } from "./beat-log";
 import { quotedIntent, spoken } from "@/features/collection/pairs";
@@ -1157,7 +1157,6 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                         className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
-                                        <Arrow />
                                       </button>
                                     )}
                                   </span>
