@@ -203,9 +203,8 @@ export function WrapUp({
                 </li>
               ))}
             </ul>
-            <Link href="/expressions" className="-mx-1 mt-2 flex min-h-11 items-center gap-2 px-1 text-meta text-ink-subtle hover:text-ink">
+            <Link href="/expressions" className="-mx-1 mt-2 flex min-h-11 items-center gap-2 px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink">
               표현 모음에 담았어요
-              <Arrow />
             </Link>
           </div>
         </div>

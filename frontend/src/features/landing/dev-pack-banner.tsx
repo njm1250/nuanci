@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Mascot } from "@/features/mascot/mascot";
-import { Arrow } from "@/features/scene/scene-parts";
 import { PrStatus } from "@/features/scene/pr-status";
 
 // 홈 오른쪽 칸(모바일은 바로 가기 아래) 맨 아래의 작은 캠페인 카드. 개발자 팩(/dev)으로 보내는 유일한 홈 입구다.
@@ -22,7 +21,6 @@ export function DevPackBanner({ className = "" }: { className?: string }) {
           <Mascot scale={2} />
           <span className="flex items-center gap-1 text-note font-semibold">
             풀어 보기
-            <Arrow />
           </span>
         </span>
       </Link>

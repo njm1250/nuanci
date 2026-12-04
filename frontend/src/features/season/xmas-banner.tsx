@@ -1,5 +1,4 @@
 import { EntryLink } from "@/features/scene/block-ui";
-import { Arrow } from "@/features/scene/scene-parts";
 import { SceneThumb } from "@/features/landing/scene-thumb";
 import type { ShelfScene } from "@/features/landing/landing-progress";
 import { LightString } from "./season-decor";
@@ -21,7 +20,6 @@ export function XmasBanner({ scenes, next, done, className = "" }: { scenes: She
             <span className="mt-1 block font-poster text-display-sm leading-tight md:text-display">크리스마스 특집</span>
             <span className="mt-3 flex items-center gap-2 text-ui font-bold">
               <span className="truncate">{done > 0 ? "이어서" : "첫 장면"}: {target.title}</span>
-              <Arrow />
             </span>
           </span>
           {/* 모바일은 세 장을 한 줄로, 넓은 화면은 할 장면을 크게 두고 그다음 둘을 아래에 */}
