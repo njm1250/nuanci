@@ -275,9 +275,6 @@ export function SceneRow({
         </span>
       )}
       {fresh && <NewChip />}
-      <span aria-hidden className="shrink-0 -translate-x-1 opacity-0 transition duration-fast group-hover:translate-x-0 group-hover:opacity-100">
-        <Arrow />
-      </span>
     </EntryLink>
   );
 }
