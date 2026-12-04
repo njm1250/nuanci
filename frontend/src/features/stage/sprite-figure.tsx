@@ -610,19 +610,31 @@ const loadTexture = (url: string) =>
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   });
+// 마지막으로 받다가 실패한 배경 그림(그림이 없는 것은 빼고 네트워크·CDN 오류만). 썸네일은 그 세트 배경이 실패한 채 찍혔으면 기기에 남기지 않는다
+const failedPlates = new Set<string>();
+export const plateFailed = (set: string, time: string) => failedPlates.has(`${set}-${time}`) || failedPlates.has(`${set}-day`);
 function loadPlate(name: string) {
   let p = plates.get(name);
   if (!p) {
     p = trackedFetch(sprite(`bg/${name}.json`))
       .then((r) => {
+        // 그림이 없는 세트(노래방·스튜디오의 저녁 등)는 실패가 아니다. 낮 그림으로 넘어간다
+        if (r.status === 404 || r.status === 403) return null;
         if (!r.ok) throw new Error(name);
         return r.json() as Promise<PlateMeta>;
       })
       .then(async (meta) => {
+        if (!meta) return null;
         const [texture, front] = await Promise.all([loadTexture(sprite(`bg/${name}.png`)), meta.front ? loadTexture(sprite(`bg/${name}-front.png`)) : undefined]);
+        failedPlates.delete(name);
         return { meta, texture, front };
       })
-      .catch(() => null);
+      .catch(() => {
+        // 한 번 실패를 기억해 두면 그 방문 내내 모든 무대·썸네일이 배경 없이 그려졌다(12/05). 다음에 다시 받게 지운다
+        failedPlates.add(name);
+        plates.delete(name);
+        return null;
+      });
     plates.set(name, p);
   }
   return p;
