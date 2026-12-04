@@ -84,6 +84,8 @@ const CUT_IN_AT = 350;
 // 컷신 클로즈업이 속마음이 뜬 뒤 머무는 시간, 겉말 없는 반응에서 반응 뒤 머무는 시간
 const CLOSE_UP_HOLD = 1300;
 const CLOSE_UP_SOLO = 2200;
+// 큰 오해에서 구석 얼굴 컷인 대신 배경을 걷은 반응 컷신을 쓴다. 끄면 예전 컷인으로 돌아간다
+const REACTION_SHOT = true;
 // 다른 말 비교를 무대 위 "다시 감기" 버튼 줄로 한다. 끄면 예전처럼 결과 카드 위 칩 줄(모바일)로 돌아간다
 const STAGE_REPLAY = true;
 const MOCHI_TUCK_LIFT = "max-md:bottom-[calc(var(--stage-tuck)+2.25rem)]";
@@ -636,11 +638,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const freePending = fl?.outcome === "pending";
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
 
-  // 반응 컷신: 처음 듣는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다(위 띠: 내 말 → 상대). 아래 글 칸은 어둡게 누른다.
+  // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다(위 띠: 내 말 → 상대).
   // 결과의 웃음(상대 표정·겉말·속마음)이 화면의 주인공이 되게 한다. 속마음이 뜨고 조금 읽은 뒤(겉말이 없으면 반응 뒤 2.2초) 무대로 돌아온다. 무대를 누르면 바로 돌아온다.
   // 이미 들어 본 말을 다시 누를 때, 차분한 화면, 엔딩·대사·전환 중에는 하지 않는다
   const [cutOutKey, setCutOutKey] = useState<number | null>(null);
-  const closeUpOn = partnerReacts && !repeatView && !reduced && !endingOn && !beat && !wrapped && phase !== "transition";
+  // 모든 반응에 띄우면 고를 때마다 팡파르처럼 과했다(12/04). 예전 얼굴 컷인과 같은 기준, 정말 큰 오해가 터지는 말에만 띄우고 그 컷인을 대신한다
+  const closeUpOn = REACTION_SHOT && partnerReacts && shocked;
   const thoughtUp = !hasSays || thoughtKey === stageKey;
   useEffect(() => {
     if (!closeUpOn || !thoughtUp) return;
@@ -862,7 +865,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meTurn: phase !== "transition" && !choice && !leading && !fl,
                   meThink: spoken(stageSituation.intent),
                   meTry: liveDraft || trying?.line,
-                  cutIn: cutIn && !closeUp,
+                  cutIn: cutIn && !REACTION_SHOT,
                   closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.verdict } : undefined,
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
@@ -961,7 +964,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
         <section
           ref={scroller}
           onClick={leading ? nextBeat : undefined}
-          className={`scroll-area relative z-10 min-h-0 flex-1 transition-[filter] duration-fast ${closeUp ? "brightness-50" : ""} overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-1 md:pt-5 md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
+          className={`scroll-area relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-1 md:pt-5 md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
         >
           {phase === "transition" && timeCue ? (
             <p key="time" className="animate-rise pt-6 text-center font-poster text-display-sm text-fg">
