@@ -134,6 +134,8 @@ function Anchors({
   heights,
   observer,
   scale,
+  head,
+  freezeHead,
 }: {
   targets: Record<Who, THREE.Vector3>;
   slots: React.RefObject<Record<Who, Slot>>;
@@ -141,10 +143,16 @@ function Anchors({
   heights: WeakMap<Element, number>;
   observer: ResizeObserver | null;
   scale: number;
+  // 상대 머리 위 기준점을 이 칸의 CSS 변수(--head-x, --head-y)로 적는다. 클로즈업이 이 점을 가운데로 당긴다.
+  // 클로즈업 중에는 그대로 둔다(동작 칸마다 머리 자리가 1~2칸 움직여 화면 전체가 떨렸다)
+  head?: React.RefObject<HTMLDivElement | null>;
+  freezeHead?: boolean;
 }) {
   const v = useRef(new THREE.Vector3());
   // 지금 너비를 재고 있는 말풍선. 말풍선이 바뀌면 예전 것은 그만 잰다
   const watched = useRef<Record<Who, Element | null>>({ me: null, partner: null });
+  // 클로즈업이 시작될 때의 상대 머리 기준점. 클로즈업 중에는 이 점을 축으로 화면이 2배라, 말풍선은 그 안에서 보이는 칸에 맞춘다
+  const headAt = useRef({ x: 0, y: 0 });
   useFrame((state) => {
     const { width, height } = state.size;
     const xs = { me: 0, partner: 0 };
@@ -155,8 +163,22 @@ function Anchors({
       ys[who] = (-p.y * 0.5 + 0.5) * height;
       const wrap = slots.current[who].wrap;
       if (wrap) setStyle(wrap, "transform", `translate(${xs[who]}px, ${ys[who]}px)`);
+      // 클로즈업에는 상대만 담긴다. 내 말풍선은 화면 밖 엉뚱한 곳에 걸리지 않게 숨긴다
+      if (wrap && who === "me") setStyle(wrap, "visibility", freezeHead ? "hidden" : null);
     }
-    const both = Boolean(slots.current.me.bubble && slots.current.partner.bubble);
+    if (!freezeHead) headAt.current = { x: Math.round(xs.partner), y: Math.round(ys.partner) };
+    if (head?.current && !freezeHead) {
+      head.current.style.setProperty("--head-x", `${headAt.current.x}px`);
+      head.current.style.setProperty("--head-y", `${headAt.current.y}px`);
+    }
+    // 클로즈업이면 화면이 상대 머리를 축으로 2배다. 말풍선은 절반 크기로 그려(화면에서는 원래 크기) 보이는 칸(머리 기준 가로 ±1/4) 안에 둔다
+    const zoom = freezeHead ? 2 : 1;
+    const k = scale / zoom;
+    const E = EDGE / zoom;
+    const win = freezeHead
+      ? { x0: headAt.current.x - width / (2 * zoom), x1: headAt.current.x + width / (2 * zoom), y0: headAt.current.y - (CLOSE_UP_Y * height) / zoom }
+      : { x0: 0, x1: width, y0: 0 };
+    const both = !freezeHead && Boolean(slots.current.me.bubble && slots.current.partner.bubble);
     const mid = (xs.me + xs.partner) / 2;
     // 두 풍선이 함께 뜨면 한쪽은 자기 절반 안에 먼저 두고, 다른 쪽(속마음 생각 풍선, 아니면 상대)은 먼저 둔 풍선이 실제로 차지한 곳 바로 옆까지 넓힌다.
     // 절반으로만 나누면 짧은 "Cheer up!" 옆의 긴 속마음이 좁은 칸에서 네 줄로 늘어나 무대 위로 넘치고, 아래로 밀려 상대 얼굴을 가렸다
@@ -173,7 +195,7 @@ function Anchors({
       if (!bubble) continue;
       const borrow = both && placed !== null;
       const [from, to] = !both
-        ? [EDGE, width - EDGE]
+        ? [win.x0 + E, win.x1 - E]
         : borrow
           ? who === "me"
             ? [EDGE, Math.max(mid, placed!.left) - EDGE / 2]
@@ -182,29 +204,37 @@ function Anchors({
             ? [EDGE, mid - EDGE / 2]
             : [mid + EDGE / 2, width - EDGE];
       const cap = borrow && thinks(who) ? THINK_MAX : BUBBLE_MAX;
-      const maxW = both ? `${Math.max(96, Math.floor(Math.min((to - from) / scale, cap)))}px` : null;
+      const maxW = both || freezeHead ? `${Math.max(96, Math.floor(Math.min((to - from) / k, cap)))}px` : null;
       const maxChanged = setStyle(bubble, "max-width", maxW);
       // max-width가 방금 바뀌었거나 처음 뜬 말풍선은 캐시 대신 현재 너비를 직접 잰다
       const w = maxChanged ? bubble.offsetWidth : (widths.get(bubble) ?? bubble.offsetWidth);
       const x = xs[who];
       // 왼쪽·오른쪽 무대 벽은 절대 넘지 않게 바깥 경계를 마지막으로 한 번 더 잠근다
-      const hardMin = (EDGE - x) / scale;
-      const hardMax = (width - EDGE - x) / scale - w;
-      const inner = Math.min(Math.max(-w / 2, (from - x) / scale), (to - x) / scale - w);
+      const hardMin = (win.x0 + E - x) / k;
+      const hardMax = (win.x1 - E - x) / k - w;
+      const inner = Math.min(Math.max(-w / 2, (from - x) / k), (to - x) / k - w);
       const left = Math.max(hardMin, Math.min(inner, hardMax));
       setStyle(bubble, "left", `${left}px`);
-      placed = { who, left: x + left * scale, right: x + (left + w) * scale };
+      placed = { who, left: x + left * k, right: x + (left + w) * k };
       // 키 큰 캐릭터 위로 두 줄짜리 말풍선이 뜨면 무대 위로 잘리지 않게 아래로 내려 머리와 살짝 겹치게 둔다.
       // 이때 꼬리는 머리를 가리킬 자리가 없어 풍선 글자 위에 겹쳐 보이므로 숨긴다
       const h = maxChanged ? bubble.offsetHeight : (heights.get(bubble) ?? bubble.offsetHeight);
-      const top = ys[who] - (BUBBLE_GAP + h) * scale;
-      const pushed = top < EDGE / 2;
-      setStyle(bubble, "bottom", pushed ? `${BUBBLE_GAP - (EDGE / 2 - top) / scale}px` : null);
+      const top = ys[who] - (BUBBLE_GAP + h) * k;
+      const pushed = top < win.y0 + E / 2;
+      setStyle(bubble, "bottom", pushed ? `${BUBBLE_GAP - (win.y0 + E / 2 - top) / k}px` : null);
       slots.current[who].wrap?.querySelectorAll<HTMLElement>("[data-tail]").forEach((t) => setStyle(t, "visibility", pushed ? "hidden" : null));
     }
   });
   return null;
 }
+
+// 클로즈업: 상대 머리 위 기준점(--head-x, --head-y)을 축으로 2배 키운 뒤, 그 점을 무대 가로 가운데·세로 30% 자리로 옮긴다.
+// 휴대폰은 무대 아래쪽을 글 칸이 덮어서, 얼굴이 가려지지 않게 위쪽에 둔다
+const CLOSE_UP_Y = 0.3;
+const CLOSE_UP: React.CSSProperties = {
+  transformOrigin: "var(--head-x, 70%) var(--head-y, 40%)",
+  transform: `translate(calc(50% - var(--head-x, 70%)), calc(${CLOSE_UP_Y * 100}% - var(--head-y, 40%))) scale(2)`,
+};
 
 // 컷인 칸의 크기. 무대 너비에 대한 비율과 가로세로 비율(5:4). 화면의 테두리 칸(HTML)과 그리는 칸(WebGL)이 같은 값을 쓴다
 const CUT_W = 0.3;
@@ -334,6 +364,8 @@ export type StageState = {
   meTry?: string;
   // 켜면 무대 구석 작은 칸에 상대 얼굴을 크게 한 번 더 보여 준다(컷인)
   cutIn?: boolean;
+  // 켜면 상대에게 2배로 확 당긴 클로즈업(게임 컷신)으로 끊어 보여 준다. 위아래에 검은 띠를 두른다
+  closeUp?: boolean;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -466,7 +498,9 @@ export function PixelStage({
   const { box, dpr } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
   // 머리 위 기준점에서부터 키운다. 1배일 때는 스타일을 걸지 않아 휴대폰 무대는 전과 똑같이 그려진다
-  const scaled = bubbleScale === 1 ? undefined : { transform: `scale(${bubbleScale})` };
+  // 클로즈업 중에는 화면째 2배라 말풍선을 절반으로 그려 화면에서 원래 크기로 보이게 한다
+  const bubbleK = state?.closeUp ? bubbleScale / 2 : bubbleScale;
+  const scaled = bubbleK === 1 ? undefined : { transform: `scale(${bubbleK})` };
 
   // think는 생각 풍선. 말풍선(흰 바탕, 계단 모서리, 뾰족한 꼬리)과 같은 도트 결이되, 위·아래가 도트 구름 혹으로 울퉁불퉁한 테두리(ThinkCloud), 옅은 회청색 바탕, 작아지는 도트 동그라미 꼬리로 갈라 보이게 그린다.
   // 무대 위 말풍선이라 밤 화면에서도 같은 색을 쓴다
@@ -559,6 +593,9 @@ export function PixelStage({
 
   return (
     <div ref={box} className={`absolute inset-0 animate-fade overflow-hidden ${paused ? "[&_*]:[animation-play-state:paused]" : ""}`} style={{ background: plate ? plate.meta.sky : wall }}>
+      {/* 클로즈업: 그림(캔버스)과 말풍선을 한 덩어리로 정확히 2배 키우고 상대 머리를 무대 가운데로 당긴다. 2배라 도트가 한 칸도 번지지 않는다.
+          카메라를 당기면 도트 인물은 화면 크기를 지키느라 같이 커지지 않아서 화면째 키운다. 넘어가는 움직임 없이 툭 끊는다(게임 컷신) */}
+      <div className="absolute inset-0" style={state?.closeUp ? CLOSE_UP : undefined}>
       <Canvas
         flat
         frameloop={paused ? "never" : "demand"}
@@ -567,11 +604,13 @@ export function PixelStage({
         camera={{ position: [0, 1.6, 10], zoom: 70, near: 0.1, far: 50 }}
         gl={{ antialias: false }}
         style={{ imageRendering: "pixelated" }}
+        // 크기는 화면에 보이는 크기가 아니라 자리 크기(offsetWidth)로 잰다. 클로즈업 중 화면째 2배가 된 크기를 재 두면 클로즈업이 끝나도 무대가 엉뚱한 곳을 그렸다
+        resize={{ offsetSize: true }}
       >
         <Rig />
         {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} />}
         {busy && !paused && <Ticker />}
-        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} />}
+        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(state.closeUp)} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}
         {/* 도트 인물을 켜면 인물 그림처럼 왼쪽 위에서 오는 따뜻한 빛과, 살짝 차가운 그늘색으로 세트를 비춘다 */}
         <ambientLight intensity={evening ? 1.7 : 2.1} color={sprites ? "#eeeaff" : undefined} />
@@ -672,6 +711,14 @@ export function PixelStage({
             bubble("partner", state.partnerLine, state.partnerLine ?? "")
           )}
         </div>
+      )}
+      </div>
+      {state?.closeUp && (
+        <>
+          {/* 컷신 띠. 무대 도트 14칸 높이. 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-ink-fixed" style={{ height: `${14 * bubbleScale}px` }} />
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)]" style={{ height: `${14 * bubbleScale}px` }} />
+        </>
       )}
     </div>
   );
