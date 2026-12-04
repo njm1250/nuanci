@@ -31,6 +31,7 @@ import { loadVoiceScene, primeAudio, sfx, voiceMs } from "./sfx";
 import { useTranslationOn } from "./translation";
 import { type Beat, type Choice, type Scene } from "./types";
 import { heardAs, Num, StakesNote, VERDICTS } from "./verdict";
+import { IMPACT, SAD } from "@/features/stage/reaction-fx";
 import { markCleared, useCleared } from "./progress";
 import { upNext, type OrderItem } from "./collections";
 import { nextAskOf } from "./next-ask";
@@ -443,7 +444,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     setThoughtKey(stageKey);
   };
   // 정말 큰 오해(stakes === "big")가 터지는 말에만 상대 얼굴 컷인을 띄워 시각 자극이 과해지지 않게 한다. 차분한 화면(reduced)이면 띄우지 않는다
-  const shocked = Boolean(stageChoice && stageChoice.stakes === "big" && BURSTS[stageChoice.expression].bad) && !endingOn && !beat && !wrapped && phase !== "transition" && !reduced && !repeatView;
+  // 큰 오해 중에서도 갑자기 터지는 반응(충격·기절·분노)에만. 갸웃·민망·슬픔은 한 사람만 당기는 연출이 어울리지 않는다
+  const shocked = Boolean(stageChoice && stageChoice.stakes === "big" && IMPACT.has(stageChoice.expression)) && !endingOn && !beat && !wrapped && phase !== "transition" && !reduced && !repeatView;
   const [cutAt, setCutAt] = useState<{ key: number; on: boolean } | null>(null);
   useEffect(() => {
     if (!shocked) return;
@@ -587,7 +589,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     const expression = stageChoice.expression;
     const t = window.setTimeout(() => {
       sfx.react(expression);
-      if (BURSTS[expression].bad) shake();
+      // 흔들림은 때리는 반응에만. 갸웃·민망·슬픔까지 흔들면 모든 오답이 사고처럼 보였다
+      if (IMPACT.has(expression)) shake();
     }, reduced ? 0 : CUT_IN_AT);
     return () => clearTimeout(t);
   });
@@ -867,7 +870,10 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meThink: spoken(stageSituation.intent),
                   meTry: liveDraft || trying?.line,
                   cutIn: cutIn && !REACTION_SHOT,
-                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.verdict } : undefined,
+                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.expression === "angry" ? "angry" : stageChoice.verdict } : undefined,
+                  // 머무는 반응: 슬픔·졸림은 늘, 민망은 큰 오해일 때 그늘선을 내리고, 슬픔·졸림은 무대를 살짝 어둡게 한다
+                  gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
+                  dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
               />

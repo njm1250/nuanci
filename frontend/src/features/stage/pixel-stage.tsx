@@ -241,6 +241,7 @@ const SHOT_PALETTE = {
   bad: { bg: "#0b1a44", line: "#24397c" },
   meh: { bg: "#34446c", line: "#4b5d8f" },
   good: { bg: "#fd91cc", line: "#ffc6e5" },
+  angry: { bg: "#7a1630", line: "#a8284a" },
 } as const;
 // 집중선: 얼굴(세로 44% 자리)에서 바깥으로 뻗는 쐐기들. 얼굴 둘레는 비워 둔다. 각도·굵기를 고정 표로 흩어 매번 같은 그림이 나온다
 const RAYS = Array.from({ length: 40 }, (_, i) => {
@@ -258,6 +259,18 @@ function ShotBackdrop({ mood }: { mood: keyof typeof SHOT_PALETTE }) {
       <rect width="400" height="320" fill={c.bg} />
       {RAYS.map((pts, i) => (
         <polygon key={i} points={pts} fill={c.line} />
+      ))}
+    </svg>
+  );
+}
+
+// 그늘선(縦線): 낙담·민망할 때 이마 위로 내려오는 세로줄. 도트 1칸 굵기, 길이를 들쭉날쭉하게
+const GLOOM = [10, 14, 8, 16, 12, 9];
+function GloomLines() {
+  return (
+    <svg aria-hidden width="24" height="16" viewBox="0 0 24 16" shapeRendering="crispEdges">
+      {GLOOM.map((h, i) => (
+        <rect key={i} x={1 + i * 4} y={0} width={1} height={h} fill="#3b4a7a" />
       ))}
     </svg>
   );
@@ -417,7 +430,10 @@ export type StageState = {
   cutIn?: boolean;
   // 반응 컷신. 주면 배경·주인공을 걷어 내고 상대만 3배 크기 가슴샷으로, 집중선 배경 위에 보여 준다.
   // mood는 그 말이 어떻게 닿았는지(배경 색)
-  closeUp?: { line: string; name: string; mood: "good" | "meh" | "bad" };
+  closeUp?: { line: string; name: string; mood: "good" | "meh" | "bad" | "angry" };
+  // 머무는 반응: 상대 이마에 그늘선(縦線)을 내린다. dim이면 무대를 살짝 어둡게 한다(슬픔·졸림)
+  gloom?: boolean;
+  dim?: boolean;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -563,8 +579,17 @@ export function PixelStage({
         <div style={scaled} className="origin-top-left">
           {/* 반응 표시는 머리 위 기준점에서 바깥쪽(무대 가장자리 쪽) 머리 옆에 붙인다. 말풍선은 기준점 위에 뜨니 같이 떠도 겹치지 않는다.
               예전에는 말풍선이 있으면 표시를 숨겨서, 반응 대사가 붙는 대부분의 반응에서 표시가 나오지 않았다 */}
-          <div key={`mark-${state?.reaction}-${state?.partnerKey}`} className="absolute bottom-[-10px] left-[18px] animate-pop">
+          {/* 갸웃은 한 박자 쉰 뒤에 뜬다. 놀람은 바로 터지고, 생각하는 반응은 늦게 온다 */}
+          <div key={`mark-${state?.reaction}-${state?.partnerKey}`} className="absolute bottom-[-10px] left-[18px] animate-pop" style={state?.reaction === "puzzled" ? { animationDelay: "400ms" } : undefined}>
             {mark}
+          </div>
+        </div>
+      )}
+      {who === "partner" && state?.gloom && (
+        <div style={scaled} className="origin-top-left">
+          {/* 그늘선: 머리 위 기준점 바로 아래(이마·앞머리 위)에 세로줄을 내린다 */}
+          <div key={`gloom-${state.partnerKey}`} className="absolute -left-3 top-2.5 animate-gloom">
+            <GloomLines />
           </div>
         </div>
       )}
@@ -649,6 +674,8 @@ export function PixelStage({
       {/* 클로즈업: 그림(캔버스)과 말풍선을 한 덩어리로 정확히 2배 키우고 상대 머리를 무대 가운데로 당긴다. 2배라 도트가 한 칸도 번지지 않는다.
           카메라를 당기면 도트 인물은 화면 크기를 지키느라 같이 커지지 않아서 화면째 키운다. 넘어가는 움직임 없이 툭 끊는다(게임 컷신) */}
       {shot && <ShotBackdrop mood={shot.mood} />}
+      {/* 슬픔·졸림: 무대를 살짝 어둡게. 말풍선은 이 위에 그려져 그대로 밝다 */}
+      {state?.dim && !shot && <span aria-hidden className="pointer-events-none absolute inset-0 z-[1] animate-fade bg-ink-fixed/15" />}
       <div className="absolute inset-0" style={shot ? CLOSE_UP : undefined}>
       <Canvas
         flat
@@ -771,6 +798,7 @@ export function PixelStage({
       {shotPhase !== "off" && (
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ "--bar-h": `${SHOT_BAR_H * bubbleScale}px` } as React.CSSProperties}>
           <span key={`top-${shotPhase}`} className={`absolute inset-x-0 top-0 bg-ink-fixed ${SHOT_BAR[shotPhase]}`} />
+          {shotPhase === "on" && <span className="absolute inset-0 animate-shot-flash bg-white" />}
           {/* 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
           <span key={`bottom-${shotPhase}`} className={`absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)] ${SHOT_BAR[shotPhase]}`} />
         </div>

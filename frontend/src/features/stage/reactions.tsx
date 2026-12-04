@@ -186,6 +186,19 @@ function Dots({ rows, className }: { rows: string[]; className?: string }) {
   );
 }
 
-export const REACTION_SYMBOLS: Partial<Record<Expression, React.ReactNode>> = Object.fromEntries(
-  Object.entries(MARKS).map(([k, rows]) => [k, <Dots key={k} rows={rows!} className={k === "dizzy" ? "animate-soul" : undefined} />]),
-);
+// 갸웃은 "?" 하나가 뜨고 잠시 뒤 작은 "?"가 하나 더 붙는다(한 박자 늦게 오는 반응). 민망은 땀방울이 칸칸이 흘러내린다
+function Puzzled() {
+  return (
+    <span className="relative block">
+      <Dots rows={MARKS.puzzled!} />
+      <span className="absolute -right-4 top-3 block animate-pop" style={{ animationDelay: "350ms" }}>
+        <Dots rows={MARKS.puzzled!} />
+      </span>
+    </span>
+  );
+}
+
+export const REACTION_SYMBOLS: Partial<Record<Expression, React.ReactNode>> = {
+  ...Object.fromEntries(Object.entries(MARKS).map(([k, rows]) => [k, <Dots key={k} rows={rows!} className={k === "dizzy" ? "animate-soul" : k === "awkward" ? "animate-drip" : undefined} />])),
+  puzzled: <Puzzled />,
+};
