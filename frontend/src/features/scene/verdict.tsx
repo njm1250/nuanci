@@ -73,33 +73,17 @@ export function HeardTrio({ intent, choices }: { intent: string; choices: Choice
 
 // 실제 대화에서 낼 사고의 크기. 모든 틀린 말이 큰 사고처럼 보이면 말하기가 무서워져서, 그냥 넘어가는 실수와 진짜 오해를 갈라 준다
 const STAKES = {
-  small: { dots: 1, text: "대부분 알아듣고 넘어가요" },
-  big: { dots: 3, text: "진짜 오해가 생길 수 있어요" },
+  small: "대부분 알아듣고 넘어가요",
+  big: "진짜 오해가 생길 수 있어요",
 } as const;
 
-// plain: 판정 바로 옆에 이어 붙일 때는 칸 그림 없이 글자만(같은 모양의 칸이 두 번 나오면 무엇이 무엇인지 헷갈렸다)
+// 글자만 둔다. 앞에 붙이던 칸 세 개(오해 가능성 눈금)는 처음 보는 사람이 무엇을 재는지 몰랐다(12/04). 문장이 이미 크기를 말한다
 export function StakesNote({ stakes, plain = false }: { stakes: "small" | "big"; plain?: boolean }) {
-  const s = STAKES[stakes];
-  if (plain) return <span className="text-meta text-ink-subtle">· {s.text}</span>;
-  return (
-    <span className="flex items-center gap-2 text-meta text-ink-subtle">
-      <span role="img" aria-label={`오해 가능성 ${stakes === "big" ? "큼" : "작음"}`} className="flex gap-0.5">
-        {[1, 2, 3].map((n) => (
-          <span key={n} className={`size-1.5 border border-ink ${n <= s.dots ? "bg-ink" : ""}`} />
-        ))}
-      </span>
-      {s.text}
-    </span>
-  );
+  if (plain) return <span className="text-meta text-ink-subtle">· {STAKES[stakes]}</span>;
+  return <span className="block text-meta text-ink-subtle">{STAKES[stakes]}</span>;
 }
 
-// 맞고 틀림은 결과의 주인공이 아니라서 맨 아래 줄에 작은 색 칸과 글자로만 둔다
+// 맞고 틀림은 결과의 주인공이 아니라서 맨 아래 줄에 작은 글자로만 둔다. 앞에 붙이던 판정 색 칸은 뜻을 알 수 없어 뺐다(색은 도장이 맡는다)
 export function VerdictNote({ choice }: { choice: Choice }) {
-  const v = VERDICTS[choice.verdict];
-  return (
-    <span className="flex items-center gap-1.5 text-meta text-ink-subtle">
-      <span aria-hidden className={`size-2 border border-ink ${v.color}`} />
-      {v.label}
-    </span>
-  );
+  return <span className="text-meta text-ink-subtle">{VERDICTS[choice.verdict].label}</span>;
 }
