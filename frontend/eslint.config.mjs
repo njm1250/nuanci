@@ -131,7 +131,29 @@ const ctaInBlockUi = {
   },
 };
 
-const nuanci = { rules: { "cta-in-block-ui": ctaInBlockUi, "grid-base-cols": gridBaseCols, "no-translucent-block": noTranslucentBlock, "no-faint-line": noFaintLine, "no-hooks-escape": noHooksEscape, "no-timer-patch": noTimerPatch } };
+// 버튼·링크 문구 끝에 화살표를 습관처럼 붙이지 않는다. "시작하기 →"는 디자이너들이 AI가 만든 화면의 첫 표시로 꼽는다.
+// 버튼은 동작을 말하는 글자만으로 충분하다. 고친 말(틀린 말 → 바른 말), PR 단계, 펼치기 꺾쇠, 뒤로 가기, 목록 행 끝 꺾쇠처럼
+// 뜻이 있는 화살표는 기호만 따로 두므로 걸리지 않는다. 글자에 붙은 화살표만 잡는다
+const ARROW_GLYPH = /^\s*[→›▸»]\s|\s[→›▸»]\s*$/;
+const noCtaArrow = {
+  meta: { type: "suggestion", schema: [] },
+  create(context) {
+    return {
+      JSXText(node) {
+        if (node.value.trim().length < 2 || !ARROW_GLYPH.test(node.value)) return;
+        context.report({ node, message: "문구에 화살표 기호(→ ›)를 붙이지 않는다. 버튼은 동작을 말하는 글자만 두고, 결과를 잇는 줄은 '상대 반응'처럼 글로 말한다." });
+      },
+      JSXElement(node) {
+        if (node.openingElement.name.name !== "button") return;
+        const arrow = node.children.find((c) => c.type === "JSXElement" && c.openingElement.name.name === "Arrow");
+        if (!arrow) return;
+        context.report({ node: arrow, message: "버튼(동작)에 이동 화살표를 붙이지 않는다. 복사·창 열기 같은 동작은 다른 화면으로 가지 않는다. 글자만 둔다." });
+      },
+    };
+  },
+};
+
+const nuanci = { rules: { "no-cta-arrow": noCtaArrow, "cta-in-block-ui": ctaInBlockUi, "grid-base-cols": gridBaseCols, "no-translucent-block": noTranslucentBlock, "no-faint-line": noFaintLine, "no-hooks-escape": noHooksEscape, "no-timer-patch": noTimerPatch } };
 
 const eslintConfig = defineConfig([
   // 다시 쓸 일이 없어진 eslint-disable 주석은 남겨 두지 않는다. 남은 예외는 진짜 예외만이어야 한다
@@ -151,6 +173,7 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/features/admin/**", "src/app/admin/**"],
     rules: {
+      "nuanci/no-cta-arrow": "error",
       "no-restricted-imports": ["error", { patterns: [{ regex: "^@/features/admin/(?!cookie$)", message: "관리자 코드는 src/app/admin과 src/features/admin 안에서만 쓴다. 사용자 화면에 필요한 값이면 공용 위치로 옮긴다." }] }],
     },
   },
