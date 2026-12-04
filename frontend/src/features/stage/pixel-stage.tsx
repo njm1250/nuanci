@@ -265,7 +265,7 @@ function ShotBackdrop({ mood }: { mood: keyof typeof SHOT_PALETTE }) {
 
 // 컷신 띠의 순서: 켜지면 닫혀 있던 띠가 열리며 컷신이 보인다(on). 꺼지면 컷신 위로 띠가 닫혔다가(shut) 무대로 바뀌며 다시 열린다(reveal)
 // 컷신 위아래 띠 높이(무대 도트 칸). 말풍선은 위 띠 아래까지만 올라간다
-const SHOT_BAR_H = 20;
+const SHOT_BAR_H = 14;
 type ShotPhase = "off" | "on" | "shut" | "reveal";
 const SHOT_BAR: Record<ShotPhase, string> = { off: "", on: "animate-shot-open", shut: "animate-shot-shut", reveal: "animate-shot-reveal" };
 function useShot(closeUp: StageState["closeUp"]) {
@@ -416,7 +416,7 @@ export type StageState = {
   // 켜면 무대 구석 작은 칸에 상대 얼굴을 크게 한 번 더 보여 준다(컷인)
   cutIn?: boolean;
   // 반응 컷신. 주면 배경·주인공을 걷어 내고 상대만 3배 크기 가슴샷으로, 집중선 배경 위에 보여 준다.
-  // 위 띠에 무엇을 들은 반응인지(내 말 → 상대) 적는다. mood는 그 말이 어떻게 닿았는지(배경 색)
+  // mood는 그 말이 어떻게 닿았는지(배경 색)
   closeUp?: { line: string; name: string; mood: "good" | "meh" | "bad" };
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
@@ -770,14 +770,7 @@ export function PixelStage({
       </div>
       {shotPhase !== "off" && (
         <div aria-hidden className="pointer-events-none absolute inset-0" style={{ "--bar-h": `${SHOT_BAR_H * bubbleScale}px` } as React.CSSProperties}>
-          {/* 위 띠에는 무엇을 들은 반응인지 적는다. 왜 화면이 바뀌었는지 모르면 그냥 확대로 보였다 */}
-          <span key={`top-${shotPhase}`} className={`absolute inset-x-0 top-0 flex items-center justify-center overflow-hidden bg-ink-fixed px-3 ${SHOT_BAR[shotPhase]}`}>
-            {shot && (
-              <span className="truncate font-label text-meta text-white" style={bubbleScale > 1 ? { fontSize: `${12 * bubbleScale}px` } : undefined}>
-                내 말 “{shot.line}” → {shot.name}
-              </span>
-            )}
-          </span>
+          <span key={`top-${shotPhase}`} className={`absolute inset-x-0 top-0 bg-ink-fixed ${SHOT_BAR[shotPhase]}`} />
           {/* 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
           <span key={`bottom-${shotPhase}`} className={`absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)] ${SHOT_BAR[shotPhase]}`} />
         </div>

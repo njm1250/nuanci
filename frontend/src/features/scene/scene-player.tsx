@@ -638,7 +638,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const freePending = fl?.outcome === "pending";
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
 
-  // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다(위 띠: 내 말 → 상대).
+  // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다.
   // 결과의 웃음(상대 표정·겉말·속마음)이 화면의 주인공이 되게 한다. 속마음이 뜨고 조금 읽은 뒤(겉말이 없으면 반응 뒤 2.2초) 무대로 돌아온다. 무대를 누르면 바로 돌아온다.
   // 이미 들어 본 말을 다시 누를 때, 차분한 화면, 엔딩·대사·전환 중에는 하지 않는다
   const [cutOutKey, setCutOutKey] = useState<number | null>(null);
