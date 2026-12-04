@@ -31,6 +31,7 @@ import { loadVoiceScene, primeAudio, sfx, voiceMs } from "./sfx";
 import { useTranslationOn } from "./translation";
 import { type Beat, type Choice, type Scene } from "./types";
 import { heardAs, Num, StakesNote, VERDICTS } from "./verdict";
+import { IMPACT, SAD } from "@/features/stage/reaction-fx";
 import { markCleared, useCleared } from "./progress";
 import { upNext, type OrderItem } from "./collections";
 import { nextAskOf } from "./next-ask";
@@ -81,6 +82,13 @@ const INTRO_MS = 400;
 const SAYS_BEAT = 0;
 // 고른 뒤 컷인이 뜨는 때. 효과음 글자가 터지는 순간(약 0.4초)에 맞춘다
 const CUT_IN_AT = 350;
+// 컷신 클로즈업이 속마음이 뜬 뒤 머무는 시간, 겉말 없는 반응에서 반응 뒤 머무는 시간
+const CLOSE_UP_HOLD = 1300;
+const CLOSE_UP_SOLO = 2200;
+// 큰 오해에서 구석 얼굴 컷인 대신 배경을 걷은 반응 컷신을 쓴다. 끄면 예전 컷인으로 돌아간다
+const REACTION_SHOT = true;
+// 다른 말 비교를 무대 위 "다시 감기" 버튼 줄로 한다. 끄면 예전처럼 결과 카드 위 칩 줄(모바일)로 돌아간다
+const STAGE_REPLAY = false;
 const MOCHI_TUCK_LIFT = "max-md:bottom-[calc(var(--stage-tuck)+2.25rem)]";
 
 
@@ -436,7 +444,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     setThoughtKey(stageKey);
   };
   // 정말 큰 오해(stakes === "big")가 터지는 말에만 상대 얼굴 컷인을 띄워 시각 자극이 과해지지 않게 한다. 차분한 화면(reduced)이면 띄우지 않는다
-  const shocked = Boolean(stageChoice && stageChoice.stakes === "big" && BURSTS[stageChoice.expression].bad) && !endingOn && !beat && !wrapped && phase !== "transition" && !reduced && !repeatView;
+  // 큰 오해 중에서도 갑자기 터지는 반응(충격·기절·분노)에만. 갸웃·민망·슬픔은 한 사람만 당기는 연출이 어울리지 않는다
+  const shocked = Boolean(stageChoice && stageChoice.stakes === "big" && IMPACT.has(stageChoice.expression)) && !endingOn && !beat && !wrapped && phase !== "transition" && !reduced && !repeatView;
   const [cutAt, setCutAt] = useState<{ key: number; on: boolean } | null>(null);
   useEffect(() => {
     if (!shocked) return;
@@ -580,7 +589,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     const expression = stageChoice.expression;
     const t = window.setTimeout(() => {
       sfx.react(expression);
-      if (BURSTS[expression].bad) shake();
+      // 흔들림은 때리는 반응에만. 갸웃·민망·슬픔까지 흔들면 모든 오답이 사고처럼 보였다
+      if (IMPACT.has(expression)) shake();
     }, reduced ? 0 : CUT_IN_AT);
     return () => clearTimeout(t);
   });
@@ -630,6 +640,24 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   // 내 말이 어떻게 들렸는지 기다리는 동안 칩튠을 깐다. 결과가 오면 끊긴다
   const freePending = fl?.outcome === "pending";
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
+
+  // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다.
+  // 결과의 웃음(상대 표정·겉말·속마음)이 화면의 주인공이 되게 한다. 속마음이 뜨고 조금 읽은 뒤(겉말이 없으면 반응 뒤 2.2초) 무대로 돌아온다. 무대를 누르면 바로 돌아온다.
+  // 이미 들어 본 말을 다시 누를 때, 차분한 화면, 엔딩·대사·전환 중에는 하지 않는다
+  const [cutOutKey, setCutOutKey] = useState<number | null>(null);
+  // 모든 반응에 띄우면 고를 때마다 팡파르처럼 과했다(12/04). 예전 얼굴 컷인과 같은 기준, 정말 큰 오해가 터지는 말에만 띄우고 그 컷인을 대신한다
+  const closeUpOn = REACTION_SHOT && partnerReacts && shocked;
+  const thoughtUp = !hasSays || thoughtKey === stageKey;
+  useEffect(() => {
+    if (!closeUpOn || !thoughtUp) return;
+    const t = window.setTimeout(() => setCutOutKey(stageKey), hasSays ? CLOSE_UP_HOLD : CLOSE_UP_SOLO);
+    return () => clearTimeout(t);
+  }, [closeUpOn, thoughtUp, stageKey, hasSays]);
+  const closeUp = closeUpOn && cutOutKey !== stageKey;
+  // 컷신이 끝나면 다른 말들을 무대 아래쪽에 "다시 감기" 버튼으로 띄운다. 눈이 머무는 무대에서 바로 다른 말로 다시 재생해 본다
+  // 반응이 끝난 뒤(클로즈업을 했으면 무대로 돌아온 뒤)에 띄운다. 상대가 반응하기 전에 뜨면 결과보다 비교가 먼저 보였다
+  const reactionDone = partnerReacts && (!closeUpOn || cutOutKey === stageKey);
+  const replayOn = settled && Boolean(choice) && reactionDone && !wrapped && !leading && phase !== "transition" && heroAsk === "off";
   // 처음 온 사람의 첫 질문은 보기를 먼저 둔다(계속할지 정하는 순간에 타자부터 요구하지 않는다). 한 번 답해 본 뒤로는 직접 말하는 칸을 보기보다 앞에 둔다
   const answered = useSyncExternalStore(onAnswered, hasAnswered, () => false);
   const freeFirst = answered || cleared.length > 0;
@@ -789,7 +817,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               오른쪽 칸 맨 위 Mochi 한마디와 같은 높이(44px 칸)에 놓이고, 아래 무대와 오른쪽 첫 칸의 윗선도 같은 줄에 온다(Mochi 줄이 1px 더 높아 간격을 5px로 둔다). 왼쪽은 "무슨 상황인지", 오른쪽은 "내가 할 일"로 나뉜다.
               무대 띠(bg-ink) 안에 두면 글자가 흰색으로 바뀌어서 띠 밖에 둔다 */}
           <p className="mb-[5px] hidden min-h-11 items-end text-body leading-snug text-fg-muted md:flex"><span><NowLast text={stageSituation.context} /></span></p>
-        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
+        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : closeUp ? () => setCutOutKey(stageKey) : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
                 무대 아래쪽 바닥은 아래 글 칸이 덮으며 올라온다(STAGE_TUCK). 데스크톱은 4:3 그대로다 */}
@@ -841,7 +869,11 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meTurn: phase !== "transition" && !choice && !leading && !fl,
                   meThink: spoken(stageSituation.intent),
                   meTry: liveDraft || trying?.line,
-                  cutIn,
+                  cutIn: cutIn && !REACTION_SHOT,
+                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.expression === "angry" ? "angry" : stageChoice.verdict } : undefined,
+                  // 머무는 반응: 슬픔·졸림은 늘, 민망은 큰 오해일 때 그늘선을 내리고, 슬픔·졸림은 무대를 살짝 어둡게 한다
+                  gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
+                  dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
               />
@@ -866,6 +898,38 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   <svg width="48" height="24" viewBox="0 0 16 8" shapeRendering="crispEdges" className="fill-white">
                     <path d="M7 0h1v8H7V7H6V6H5V5H4V3h1V2h1V1h1zM15 0h1v8h-1V7h-1V6h-1V5h-1V3h1V2h1V1h1z" />
                   </svg>
+                </div>
+              )}
+              {/* 다른 말로 다시 재생: 컷신이 끝나면 무대 아래쪽에 남은 말들을 띄운다. 누르면 무대가 한 번 뒤로 감긴 뒤 그 말로 다시 재생된다.
+                  들어 본 말에는 판정 색 칸을 붙인다. 무대를 누르면 반응을 건너뛰는 손길과 섞이지 않게 여기서 멈춘다 */}
+              {STAGE_REPLAY && replayOn && choice && (
+                <div role="group" aria-label="다른 말로 다시 해 보기" onClick={(e) => e.stopPropagation()} className={`absolute inset-x-0 bottom-3 z-10 animate-fade ${STAGE_TUCK_LIFT}`}>
+                  <div className="flex items-center gap-1.5 overflow-x-auto px-2 pb-0.5 [scrollbar-width:none]">
+                    <span className="shrink-0 bg-ink px-2 py-1.5 font-label text-meta leading-none text-fg">다른 말이었다면</span>
+                    {shown
+                      .filter((c) => c.id !== choice.id)
+                      .map((c) => {
+                        const seen = heardIds.includes(c.id);
+                        return (
+                          <button
+                            key={`replay-${c.id}`}
+                            type="button"
+                            onClick={() => play(c)}
+                            aria-label={`「${c.line}」로 다시 해 보기${seen ? `, ${heardAs(c)}` : ""}`}
+                            className="flex min-h-11 max-w-[13rem] shrink-0 items-center gap-2 border-2 border-ink bg-card-raised px-2.5 py-1 text-left text-ink"
+                          >
+                            <svg aria-hidden width="14" height="7" viewBox="0 0 16 8" shapeRendering="crispEdges" className="shrink-0 fill-current">
+                              <path d="M7 0h1v8H7V7H6V6H5V5H4V3h1V2h1V1h1zM15 0h1v8h-1V7h-1V6h-1V5h-1V3h1V2h1V1h1z" />
+                            </svg>
+                            {/* 색 칸만으로는 처음 보는 사람이 뜻을 몰랐다. 들어 본 말은 어떻게 들렸는지를 글로, 안 해 본 말은 안 해 봤다고 적는다 */}
+                            <span className="min-w-0">
+                              <span className="block truncate font-line text-ui leading-tight">{c.line}</span>
+                              <span className="block truncate text-meta leading-tight text-ink-subtle">{seen ? heardAs(c) : "아직 안 해 봄"}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
                 </div>
               )}
               {endingOn && ending.who === "mochi" && heroAsk === "off" && <MochiCameo step={endingStep} line={ending.line} className={MOCHI_TUCK_LIFT} />}
@@ -1049,7 +1113,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   <>
                     {/* 모바일에서는 결과 카드가 화면을 채워 다른 보기가 아래로 밀리므로, 첫 반응 뒤 엄지로 반응을 바꿔 보는 칩 바를 둔다 */}
                     {/* 칩 줄 자리는 고르는 순간부터 잡아 두고(반응 전엔 보이지 않음), 반응이 뜰 때 그 자리에 나타난다. 반응 순간 카드가 밀려 내려가면 읽던 곳을 놓쳤다 */}
-                    {choice && (
+                    {!STAGE_REPLAY && choice && (
                       // 모바일은 결과가 뜨면 Mochi의 '다른 말도 해 볼래? 1/4' 대신 이 줄 하나가 비교를 맡는다(칩이 이미 다음 탭을 권하고, 1/4은 맞힌 개수처럼 읽혔다)
                       // 번호와 물음표만 있는 네모 칸은 무엇을 누르는지 몰랐다. 보기 문장 그대로 칩으로 두고, 들어 본 말에는 판정 색 칸을 붙인다.
                       // 문장이 길면 칩 안에서 줄이고, 칩 줄은 옆으로 넘긴다

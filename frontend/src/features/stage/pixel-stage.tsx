@@ -134,6 +134,8 @@ function Anchors({
   heights,
   observer,
   scale,
+  head,
+  freezeHead,
 }: {
   targets: Record<Who, THREE.Vector3>;
   slots: React.RefObject<Record<Who, Slot>>;
@@ -141,10 +143,16 @@ function Anchors({
   heights: WeakMap<Element, number>;
   observer: ResizeObserver | null;
   scale: number;
+  // 상대 머리 위 기준점을 이 칸의 CSS 변수(--head-x, --head-y)로 적는다. 클로즈업이 이 점을 가운데로 당긴다.
+  // 클로즈업 중에는 그대로 둔다(동작 칸마다 머리 자리가 1~2칸 움직여 화면 전체가 떨렸다)
+  head?: React.RefObject<HTMLDivElement | null>;
+  freezeHead?: boolean;
 }) {
   const v = useRef(new THREE.Vector3());
   // 지금 너비를 재고 있는 말풍선. 말풍선이 바뀌면 예전 것은 그만 잰다
   const watched = useRef<Record<Who, Element | null>>({ me: null, partner: null });
+  // 클로즈업이 시작될 때의 상대 머리 기준점. 클로즈업 중에는 이 점을 축으로 화면이 2배라, 말풍선은 그 안에서 보이는 칸에 맞춘다
+  const headAt = useRef({ x: 0, y: 0 });
   useFrame((state) => {
     const { width, height } = state.size;
     const xs = { me: 0, partner: 0 };
@@ -155,8 +163,22 @@ function Anchors({
       ys[who] = (-p.y * 0.5 + 0.5) * height;
       const wrap = slots.current[who].wrap;
       if (wrap) setStyle(wrap, "transform", `translate(${xs[who]}px, ${ys[who]}px)`);
+      // 클로즈업에는 상대만 담긴다. 내 말풍선은 화면 밖 엉뚱한 곳에 걸리지 않게 숨긴다
+      if (wrap && who === "me") setStyle(wrap, "visibility", freezeHead ? "hidden" : null);
     }
-    const both = Boolean(slots.current.me.bubble && slots.current.partner.bubble);
+    if (!freezeHead) headAt.current = { x: Math.round(xs.partner), y: Math.round(ys.partner) };
+    if (head?.current && !freezeHead) {
+      head.current.style.setProperty("--head-x", `${headAt.current.x}px`);
+      head.current.style.setProperty("--head-y", `${headAt.current.y}px`);
+    }
+    // 컷신이면 화면이 상대 머리를 축으로 3배다. 말풍선은 1/3 크기로 그려(화면에서는 원래 크기) 보이는 칸(머리 기준 가로 ±1/6) 안에 둔다
+    const zoom = freezeHead ? CLOSE_UP_ZOOM : 1;
+    const k = scale / zoom;
+    const E = EDGE / zoom;
+    const win = freezeHead
+      ? { x0: headAt.current.x - width / (2 * zoom), x1: headAt.current.x + width / (2 * zoom), y0: headAt.current.y - (CLOSE_UP_Y * height - SHOT_BAR_H * scale) / zoom }
+      : { x0: 0, x1: width, y0: 0 };
+    const both = !freezeHead && Boolean(slots.current.me.bubble && slots.current.partner.bubble);
     const mid = (xs.me + xs.partner) / 2;
     // 두 풍선이 함께 뜨면 한쪽은 자기 절반 안에 먼저 두고, 다른 쪽(속마음 생각 풍선, 아니면 상대)은 먼저 둔 풍선이 실제로 차지한 곳 바로 옆까지 넓힌다.
     // 절반으로만 나누면 짧은 "Cheer up!" 옆의 긴 속마음이 좁은 칸에서 네 줄로 늘어나 무대 위로 넘치고, 아래로 밀려 상대 얼굴을 가렸다
@@ -173,7 +195,7 @@ function Anchors({
       if (!bubble) continue;
       const borrow = both && placed !== null;
       const [from, to] = !both
-        ? [EDGE, width - EDGE]
+        ? [win.x0 + E, win.x1 - E]
         : borrow
           ? who === "me"
             ? [EDGE, Math.max(mid, placed!.left) - EDGE / 2]
@@ -182,28 +204,100 @@ function Anchors({
             ? [EDGE, mid - EDGE / 2]
             : [mid + EDGE / 2, width - EDGE];
       const cap = borrow && thinks(who) ? THINK_MAX : BUBBLE_MAX;
-      const maxW = both ? `${Math.max(96, Math.floor(Math.min((to - from) / scale, cap)))}px` : null;
+      const maxW = both || freezeHead ? `${Math.max(96, Math.floor(Math.min((to - from) / k, cap)))}px` : null;
       const maxChanged = setStyle(bubble, "max-width", maxW);
       // max-width가 방금 바뀌었거나 처음 뜬 말풍선은 캐시 대신 현재 너비를 직접 잰다
       const w = maxChanged ? bubble.offsetWidth : (widths.get(bubble) ?? bubble.offsetWidth);
       const x = xs[who];
       // 왼쪽·오른쪽 무대 벽은 절대 넘지 않게 바깥 경계를 마지막으로 한 번 더 잠근다
-      const hardMin = (EDGE - x) / scale;
-      const hardMax = (width - EDGE - x) / scale - w;
-      const inner = Math.min(Math.max(-w / 2, (from - x) / scale), (to - x) / scale - w);
+      const hardMin = (win.x0 + E - x) / k;
+      const hardMax = (win.x1 - E - x) / k - w;
+      const inner = Math.min(Math.max(-w / 2, (from - x) / k), (to - x) / k - w);
       const left = Math.max(hardMin, Math.min(inner, hardMax));
       setStyle(bubble, "left", `${left}px`);
-      placed = { who, left: x + left * scale, right: x + (left + w) * scale };
+      placed = { who, left: x + left * k, right: x + (left + w) * k };
       // 키 큰 캐릭터 위로 두 줄짜리 말풍선이 뜨면 무대 위로 잘리지 않게 아래로 내려 머리와 살짝 겹치게 둔다.
       // 이때 꼬리는 머리를 가리킬 자리가 없어 풍선 글자 위에 겹쳐 보이므로 숨긴다
       const h = maxChanged ? bubble.offsetHeight : (heights.get(bubble) ?? bubble.offsetHeight);
-      const top = ys[who] - (BUBBLE_GAP + h) * scale;
-      const pushed = top < EDGE / 2;
-      setStyle(bubble, "bottom", pushed ? `${BUBBLE_GAP - (EDGE / 2 - top) / scale}px` : null);
+      const top = ys[who] - (BUBBLE_GAP + h) * k;
+      const pushed = top < win.y0 + E / 2;
+      setStyle(bubble, "bottom", pushed ? `${BUBBLE_GAP - (win.y0 + E / 2 - top) / k}px` : null);
       slots.current[who].wrap?.querySelectorAll<HTMLElement>("[data-tail]").forEach((t) => setStyle(t, "visibility", pushed ? "hidden" : null));
     }
   });
   return null;
+}
+
+// 반응 컷신: 상대 머리 위 기준점(--head-x, --head-y)을 축으로 정확히 3배 키운 뒤(도트가 번지지 않는 정수 배율), 그 점을 무대 가로 가운데·세로 20% 자리로 옮긴다.
+// 3배면 상대가 가슴 위만 화면에 차는 가슴샷이 된다. 휴대폰은 무대 아래쪽을 글 칸이 덮어서 얼굴을 위쪽에 둔다
+const CLOSE_UP_ZOOM = 3;
+const CLOSE_UP_Y = 0.2;
+const CLOSE_UP: React.CSSProperties = {
+  transformOrigin: "var(--head-x, 70%) var(--head-y, 40%)",
+  transform: `translate(calc(50% - var(--head-x, 70%)), calc(${CLOSE_UP_Y * 100}% - var(--head-y, 40%))) scale(${CLOSE_UP_ZOOM})`,
+};
+// 컷신 배경(집중선). 그 말이 어떻게 닿았는지에 따라 색만 바꾼다: 다르게 들림은 밤 남색, 애매함은 회청색, 통함은 핑크
+const SHOT_PALETTE = {
+  bad: { bg: "#0b1a44", line: "#24397c" },
+  meh: { bg: "#34446c", line: "#4b5d8f" },
+  good: { bg: "#fd91cc", line: "#ffc6e5" },
+  angry: { bg: "#7a1630", line: "#a8284a" },
+} as const;
+// 집중선: 얼굴(세로 44% 자리)에서 바깥으로 뻗는 쐐기들. 얼굴 둘레는 비워 둔다. 각도·굵기를 고정 표로 흩어 매번 같은 그림이 나온다
+const RAYS = Array.from({ length: 40 }, (_, i) => {
+  const a = (i / 40) * Math.PI * 2 + ((i * 37) % 7) * 0.012;
+  const w = 0.012 + ((i * 53) % 5) * 0.006;
+  const r0 = 105 + ((i * 29) % 4) * 14;
+  const cx = 200, cy = 140, R = 520;
+  const p = (ang: number, r: number) => `${Math.round(cx + Math.cos(ang) * r)},${Math.round(cy + Math.sin(ang) * r * 0.82)}`;
+  return `${p(a, r0)} ${p(a - w, R)} ${p(a + w, R)}`;
+});
+function ShotBackdrop({ mood }: { mood: keyof typeof SHOT_PALETTE }) {
+  const c = SHOT_PALETTE[mood];
+  return (
+    <svg aria-hidden className="absolute inset-0 size-full" viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges">
+      <rect width="400" height="320" fill={c.bg} />
+      {RAYS.map((pts, i) => (
+        <polygon key={i} points={pts} fill={c.line} />
+      ))}
+    </svg>
+  );
+}
+
+// 그늘선(縦線): 낙담·민망할 때 이마 위로 내려오는 세로줄. 도트 1칸 굵기, 길이를 들쭉날쭉하게
+const GLOOM = [10, 14, 8, 16, 12, 9];
+function GloomLines() {
+  return (
+    <svg aria-hidden width="24" height="16" viewBox="0 0 24 16" shapeRendering="crispEdges">
+      {GLOOM.map((h, i) => (
+        <rect key={i} x={1 + i * 4} y={0} width={1} height={h} fill="#3b4a7a" />
+      ))}
+    </svg>
+  );
+}
+
+// 컷신 띠의 순서: 켜지면 닫혀 있던 띠가 열리며 컷신이 보인다(on). 꺼지면 컷신 위로 띠가 닫혔다가(shut) 무대로 바뀌며 다시 열린다(reveal)
+// 컷신 위아래 띠 높이(무대 도트 칸). 말풍선은 위 띠 아래까지만 올라간다
+const SHOT_BAR_H = 14;
+type ShotPhase = "off" | "on" | "shut" | "reveal";
+const SHOT_BAR: Record<ShotPhase, string> = { off: "", on: "animate-shot-open", shut: "animate-shot-shut", reveal: "animate-shot-reveal" };
+function useShot(closeUp: StageState["closeUp"]) {
+  const on = Boolean(closeUp);
+  const [phase, setPhase] = useState<ShotPhase>("off");
+  const [was, setWas] = useState(on);
+  // 띠가 닫히는 동안(shut)에도 방금 컷신을 그대로 보여 주려고 마지막 컷신 내용을 붙잡아 둔다
+  const [kept, setKept] = useState(closeUp);
+  if (closeUp && (kept?.line !== closeUp.line || kept?.mood !== closeUp.mood || kept?.name !== closeUp.name)) setKept(closeUp);
+  if (on !== was) {
+    setWas(on);
+    setPhase(on ? "on" : "shut");
+  }
+  useEffect(() => {
+    if (phase !== "shut" && phase !== "reveal") return;
+    const t = window.setTimeout(() => setPhase(phase === "shut" ? "reveal" : "off"), phase === "shut" ? 120 : 160);
+    return () => clearTimeout(t);
+  }, [phase]);
+  return { phase, shot: phase === "on" || phase === "shut" ? kept : undefined };
 }
 
 // 컷인 칸의 크기. 무대 너비에 대한 비율과 가로세로 비율(5:4). 화면의 테두리 칸(HTML)과 그리는 칸(WebGL)이 같은 값을 쓴다
@@ -334,6 +428,12 @@ export type StageState = {
   meTry?: string;
   // 켜면 무대 구석 작은 칸에 상대 얼굴을 크게 한 번 더 보여 준다(컷인)
   cutIn?: boolean;
+  // 반응 컷신. 주면 배경·주인공을 걷어 내고 상대만 3배 크기 가슴샷으로, 집중선 배경 위에 보여 준다.
+  // mood는 그 말이 어떻게 닿았는지(배경 색)
+  closeUp?: { line: string; name: string; mood: "good" | "meh" | "bad" | "angry" };
+  // 머무는 반응: 상대 이마에 그늘선(縦線)을 내린다. dim이면 무대를 살짝 어둡게 한다(슬픔·졸림)
+  gloom?: boolean;
+  dim?: boolean;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -466,7 +566,10 @@ export function PixelStage({
   const { box, dpr } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
   // 머리 위 기준점에서부터 키운다. 1배일 때는 스타일을 걸지 않아 휴대폰 무대는 전과 똑같이 그려진다
-  const scaled = bubbleScale === 1 ? undefined : { transform: `scale(${bubbleScale})` };
+  const { phase: shotPhase, shot } = useShot(state?.closeUp);
+  // 컷신 중에는 화면째 3배라 말풍선을 1/3로 그려 화면에서 원래 크기로 보이게 한다
+  const bubbleK = shot ? bubbleScale / CLOSE_UP_ZOOM : bubbleScale;
+  const scaled = bubbleK === 1 ? undefined : { transform: `scale(${bubbleK})` };
 
   // think는 생각 풍선. 말풍선(흰 바탕, 계단 모서리, 뾰족한 꼬리)과 같은 도트 결이되, 위·아래가 도트 구름 혹으로 울퉁불퉁한 테두리(ThinkCloud), 옅은 회청색 바탕, 작아지는 도트 동그라미 꼬리로 갈라 보이게 그린다.
   // 무대 위 말풍선이라 밤 화면에서도 같은 색을 쓴다
@@ -476,8 +579,17 @@ export function PixelStage({
         <div style={scaled} className="origin-top-left">
           {/* 반응 표시는 머리 위 기준점에서 바깥쪽(무대 가장자리 쪽) 머리 옆에 붙인다. 말풍선은 기준점 위에 뜨니 같이 떠도 겹치지 않는다.
               예전에는 말풍선이 있으면 표시를 숨겨서, 반응 대사가 붙는 대부분의 반응에서 표시가 나오지 않았다 */}
-          <div key={`mark-${state?.reaction}-${state?.partnerKey}`} className="absolute bottom-[-10px] left-[18px] animate-pop">
+          {/* 갸웃은 한 박자 쉰 뒤에 뜬다. 놀람은 바로 터지고, 생각하는 반응은 늦게 온다 */}
+          <div key={`mark-${state?.reaction}-${state?.partnerKey}`} className="absolute bottom-[-10px] left-[18px] animate-pop" style={state?.reaction === "puzzled" ? { animationDelay: "400ms" } : undefined}>
             {mark}
+          </div>
+        </div>
+      )}
+      {who === "partner" && state?.gloom && (
+        <div style={scaled} className="origin-top-left">
+          {/* 그늘선: 머리 위 기준점 바로 아래(이마·앞머리 위)에 세로줄을 내린다 */}
+          <div key={`gloom-${state.partnerKey}`} className="absolute -left-3 top-2.5 animate-gloom">
+            <GloomLines />
           </div>
         </div>
       )}
@@ -559,6 +671,12 @@ export function PixelStage({
 
   return (
     <div ref={box} className={`absolute inset-0 animate-fade overflow-hidden ${paused ? "[&_*]:[animation-play-state:paused]" : ""}`} style={{ background: plate ? plate.meta.sky : wall }}>
+      {/* 클로즈업: 그림(캔버스)과 말풍선을 한 덩어리로 정확히 2배 키우고 상대 머리를 무대 가운데로 당긴다. 2배라 도트가 한 칸도 번지지 않는다.
+          카메라를 당기면 도트 인물은 화면 크기를 지키느라 같이 커지지 않아서 화면째 키운다. 넘어가는 움직임 없이 툭 끊는다(게임 컷신) */}
+      {shot && <ShotBackdrop mood={shot.mood} />}
+      {/* 슬픔·졸림: 무대를 살짝 어둡게. 말풍선은 이 위에 그려져 그대로 밝다 */}
+      {state?.dim && !shot && <span aria-hidden className="pointer-events-none absolute inset-0 z-[1] animate-fade bg-ink-fixed/15" />}
+      <div className="absolute inset-0" style={shot ? CLOSE_UP : undefined}>
       <Canvas
         flat
         frameloop={paused ? "never" : "demand"}
@@ -567,18 +685,21 @@ export function PixelStage({
         camera={{ position: [0, 1.6, 10], zoom: 70, near: 0.1, far: 50 }}
         gl={{ antialias: false }}
         style={{ imageRendering: "pixelated" }}
+        // 크기는 화면에 보이는 크기가 아니라 자리 크기(offsetWidth)로 잰다. 클로즈업 중 화면째 2배가 된 크기를 재 두면 클로즈업이 끝나도 무대가 엉뚱한 곳을 그렸다
+        resize={{ offsetSize: true }}
       >
         <Rig />
         {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} />}
         {busy && !paused && <Ticker />}
-        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} />}
+        {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(shot)} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}
         {/* 도트 인물을 켜면 인물 그림처럼 왼쪽 위에서 오는 따뜻한 빛과, 살짝 차가운 그늘색으로 세트를 비춘다 */}
         <ambientLight intensity={evening ? 1.7 : 2.1} color={sprites ? "#eeeaff" : undefined} />
         <directionalLight position={[-3, 4, 6]} intensity={evening ? 0.9 : 1.2} color={sprites ? "#ffe9cc" : undefined} />
 
-        {scenery}
-        <group {...pickHandlers(onPick, "me")}>
+        {/* 반응 컷신에는 상대만 담는다. 배경 그림과 주인공은 숨겨 두고(지우지 않아 돌아올 때 다시 받지 않는다), 집중선 배경이 캔버스 뒤에서 비친다 */}
+        <group visible={!shot}>{scenery}</group>
+        <group visible={!shot} {...pickHandlers(onPick, "me")}>
         {sprites ? (
           <SpriteFigure
             id={HEROES[spec.hero ?? "girl"]}
@@ -671,6 +792,15 @@ export function PixelStage({
           ) : (
             bubble("partner", state.partnerLine, state.partnerLine ?? "")
           )}
+        </div>
+      )}
+      </div>
+      {shotPhase !== "off" && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ "--bar-h": `${SHOT_BAR_H * bubbleScale}px` } as React.CSSProperties}>
+          <span key={`top-${shotPhase}`} className={`absolute inset-x-0 top-0 bg-ink-fixed ${SHOT_BAR[shotPhase]}`} />
+          {shotPhase === "on" && <span className="absolute inset-0 animate-shot-flash bg-white" />}
+          {/* 휴대폰은 아래 글 칸이 무대 바닥을 덮으니 그 위에 둔다 */}
+          <span key={`bottom-${shotPhase}`} className={`absolute inset-x-0 bottom-0 bg-ink-fixed max-md:bottom-[var(--stage-tuck,0px)] ${SHOT_BAR[shotPhase]}`} />
         </div>
       )}
     </div>
