@@ -13,7 +13,7 @@ import { plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoad
 import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
-import { stagePixel } from "./stage-px";
+import { smoothStage, stagePixel } from "./stage-px";
 import type { PropId, StageSpec } from "./types";
 
 const EDGE = 8;
@@ -81,6 +81,7 @@ function Snapshot({ onSnapshot, broken }: { onSnapshot: (url: string, keep: bool
 function usePixelDpr() {
   const box = useRef<HTMLDivElement>(null);
   const [dpr, setDpr] = useState(0.5);
+  const [smooth, setSmooth] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -89,11 +90,12 @@ function usePixelDpr() {
       if (width <= 0) return;
       const device = window.devicePixelRatio || 1;
       setDpr(1 / stagePixel(width, device));
+      setSmooth(smoothStage(width, device));
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return { box, dpr };
+  return { box, dpr, smooth };
 }
 
 // 말풍선 너비를 ResizeObserver로 기억해 둔다. 매 프레임 offsetWidth를 읽으면 그때마다 브라우저가 레이아웃을 다시 계산해서 무대가 무거워진다
@@ -567,7 +569,7 @@ export function PixelStage({
   // 소리 내어 하는 말만. 속마음(생각 풍선)일 때는 도트 인물이 입을 움직이지 않는다
   const partnerSpoken = state?.partnerSpeaks ?? (state?.partnerSays ? undefined : state?.partnerLine);
   const busy = useBusy(spec, state, reduced);
-  const { box, dpr } = usePixelDpr();
+  const { box, dpr, smooth } = usePixelDpr();
   const { widths, heights, observer } = useBubbleWidths();
   // 머리 위 기준점에서부터 키운다. 1배일 때는 스타일을 걸지 않아 휴대폰 무대는 전과 똑같이 그려진다
   const { phase: shotPhase, shot } = useShot(state?.closeUp);
@@ -688,7 +690,7 @@ export function PixelStage({
         dpr={dpr}
         camera={{ position: [0, 1.6, 10], zoom: 70, near: 0.1, far: 50 }}
         gl={{ antialias: false }}
-        style={{ imageRendering: "pixelated" }}
+        style={{ imageRendering: smooth ? "auto" : "pixelated" }}
         // 크기는 화면에 보이는 크기가 아니라 자리 크기(offsetWidth)로 잰다. 클로즈업 중 화면째 2배가 된 크기를 재 두면 클로즈업이 끝나도 무대가 엉뚱한 곳을 그렸다
         resize={{ offsetSize: true }}
       >
