@@ -247,11 +247,12 @@ export function HomeShelf({ scenes }: { scenes: ShelfScene[] }) {
   );
 }
 
-// 전체 장면 맨 위의 다음 장면 한 줄. 버튼은 홈과 같은 행동 문구다
+// 전체 장면 맨 위의 다음 장면 한 줄. 버튼은 홈과 같은 행동 문구다.
+// 넓은 화면에서 본문 칸 끝까지 늘리면 장면 이름과 버튼이 양 끝으로 갈라져 따로 읽혀서, 칸을 내용 폭에 맞춰 이름 바로 옆에 버튼을 둔다
 function NextRow({ next, restart }: { next: ShelfScene | null; restart?: ShelfScene }) {
   if (!next)
     return (
-      <section aria-label="다음 장면" className="border-2 border-fg bg-card-raised p-4 text-ink md:flex md:items-center md:justify-between md:gap-4">
+      <section aria-label="다음 장면" className="border-2 border-fg bg-card-raised p-4 text-ink md:flex md:w-fit md:items-center md:gap-4">
         <p className="text-body font-bold">모든 장면을 다 해 봤어요</p>
         {restart && (
           <BlockLink href={`/scenes/${restart.number}`} entry="home" primary className="mt-3 md:mt-0 md:w-72 md:shrink-0">
@@ -261,7 +262,7 @@ function NextRow({ next, restart }: { next: ShelfScene | null; restart?: ShelfSc
       </section>
     );
   return (
-    <section aria-label="다음 장면" className="border-2 border-fg bg-card-raised p-3 text-ink md:flex md:items-center md:gap-5 md:p-4">
+    <section aria-label="다음 장면" className="border-2 border-fg bg-card-raised p-3 text-ink md:flex md:w-fit md:items-center md:gap-5 md:p-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <SceneThumb stage={next.stage} className="aspect-[4/3] w-[72px] shrink-0 border border-line" />
         <div className="min-w-0">
