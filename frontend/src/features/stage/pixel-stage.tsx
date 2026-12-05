@@ -9,7 +9,7 @@ import { CAST, HEROES } from "./cast";
 import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
-import { sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
+import { plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
 import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
@@ -43,13 +43,15 @@ function Rig() {
 
 // 무대를 한 장 그려 그림 주소로 넘긴다. 그리고 바로 읽어서 그리기 버퍼를 남겨 두지 않아도 된다.
 // 카메라 줌과 인물 자세가 자리 잡도록 잠깐 기다렸다가 한 번만 찍는다
-function Snapshot({ onSnapshot }: { onSnapshot: (url: string) => void }) {
+function Snapshot({ onSnapshot, broken }: { onSnapshot: (url: string, keep: boolean) => void; broken: () => boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const callback = useRef(onSnapshot);
+  const brokenRef = useRef(broken);
   useEffect(() => {
     callback.current = onSnapshot;
+    brokenRef.current = broken;
   });
   // 도트 그림(배경·인물 시트)을 다 받고 화면에 한 번 그려진 뒤에 찍는다. 받는 동안 찍으면 3D 대체 그림이 썸네일로 남는다.
   // 받을 것이 없으면 250ms 뒤, 오래 걸려도 6초 뒤에는 찍는다
@@ -62,7 +64,9 @@ function Snapshot({ onSnapshot }: { onSnapshot: (url: string) => void }) {
       if ((waited >= 250 && idle >= 3) || waited > 6000) {
         window.clearInterval(t);
         gl.render(scene, camera);
-        callback.current(gl.domElement.toDataURL("image/png"));
+        // 배경을 받다 실패했거나 다 받기 전에 시간이 다 됐으면 이번 그림은 기기에 남기지 않는다. 깨진 썸네일이 다음 방문까지 남았다
+        const keep = waited <= 6000 && !brokenRef.current();
+        callback.current(gl.domElement.toDataURL("image/png"), keep);
       }
     }, 100);
     return () => window.clearInterval(t);
@@ -509,7 +513,7 @@ export function PixelStage({
   bubbleScale?: number;
   // 켜면 그리기를 멈춰 캐릭터 움직임까지 정지한다
   paused?: boolean;
-  onSnapshot?: (url: string) => void;
+  onSnapshot?: (url: string, keep: boolean) => void;
   snapshotKey?: string;
   // 주인공이나 상대를 누르면 누가 눌렸는지 알려 준다. 넘기면 그 캐릭터 위에서 손 모양 커서가 된다
   onPick?: (who: "me" | "partner") => void;
@@ -689,7 +693,7 @@ export function PixelStage({
         resize={{ offsetSize: true }}
       >
         <Rig />
-        {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} />}
+        {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} broken={() => sprites && plateFailed(spec.set, spec.time)} />}
         {busy && !paused && <Ticker />}
         {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(shot)} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}

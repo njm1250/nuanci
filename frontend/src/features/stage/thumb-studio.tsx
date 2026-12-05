@@ -9,7 +9,7 @@ export function ThumbStudio() {
   if (!job) return null;
   return (
     <div aria-hidden className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[240px]">
-      <PixelStage spec={job.spec} reduced snapshotKey={job.key} onSnapshot={(url) => finishThumb(job.key, url)} />
+      <PixelStage spec={job.spec} reduced snapshotKey={`${job.key}#${job.attempt ?? 0}`} onSnapshot={(url, keep) => finishThumb(job.key, url, keep)} />
     </div>
   );
 }
