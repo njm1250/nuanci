@@ -8,11 +8,14 @@ export type Board = {
   days: number;
   board: AdminChart["board"];
   charts: { chart: AdminChart; result: QueryResult | null; error: string | null }[];
+  // 그날 있었던 일(배포, 장면 저장, 유입 급증). 날짜 축 차트에 표시한다
+  timeline?: { day: string; label: string }[];
 };
 
 // 저장한 차트를 네 칸 격자에 놓는다. 숫자 하나짜리는 한 칸, 차트와 표는 두 칸이나 네 칸을 쓴다.
 // 차트마다 SQL이 틀려도 그 칸에만 오류를 보여 주고 나머지는 그린다
 export function ChartBoard({ board }: { board: Board }) {
+  const events = new Map((board.timeline ?? []).map((e) => [e.day, e.label]));
   if (!board.charts.length)
     return (
       <p className="adm-notice">
@@ -65,7 +68,7 @@ export function ChartBoard({ board }: { board: Board }) {
                 {error}
               </p>
             ) : result ? (
-              <QueryChart columns={result.columns} rows={result.rows} config={chart} controls={false} compact />
+              <QueryChart columns={result.columns} rows={result.rows} config={chart} controls={false} compact events={events} />
             ) : null}
             {result?.truncated && <p className="adm-muted adm-qchart-note" style={{ padding: "0 14px 12px" }}>결과가 500행을 넘어 앞부분만 그렸습니다.</p>}
           </section>
