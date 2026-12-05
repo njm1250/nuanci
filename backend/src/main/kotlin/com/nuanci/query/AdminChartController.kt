@@ -46,7 +46,9 @@ data class SaveChart(
 )
 
 data class BoardChart(val chart: AdminChart, val result: QueryResult?, val error: String?)
-data class Board(val since: String, val days: Int, val board: String, val charts: List<BoardChart>)
+// 날짜 축 차트에 표시할, 그날 있었던 일(배포, 장면 저장, 유입 급증)
+data class TimelineDay(val day: String, val label: String)
+data class Board(val since: String, val days: Int, val board: String, val charts: List<BoardChart>, val timeline: List<TimelineDay> = emptyList())
 
 // 어드민 보드: 저장한 조회를 차트 설정과 함께 모아 한 화면에서 같은 기간으로 본다(ADR 0045)
 @RestController
@@ -80,7 +82,10 @@ class AdminChartController(private val sessions: AdminSessions, private val jdbc
 		val period = days.coerceIn(0, 3650)
 		val charts = all(b)
 		val runs = runner.runAll(charts.map { it.sql }, period)
-		return Board(QueryRunner.since(period).toString(), period, b, charts.zip(runs) { c, r -> BoardChart(c, r.result, r.error) })
+		val since = QueryRunner.since(period)
+		val timeline = jdbc.sql("""select "day"::text, string_agg(label, ' · ' order by kind) from metrics.timeline where "day" >= :since group by "day" order by "day"""")
+			.param("since", since).query { rs, _ -> TimelineDay(rs.getString(1), rs.getString(2)) }.list()
+		return Board(since.toString(), period, b, charts.zip(runs) { c, r -> BoardChart(c, r.result, r.error) }, timeline)
 	}
 
 	@PostMapping

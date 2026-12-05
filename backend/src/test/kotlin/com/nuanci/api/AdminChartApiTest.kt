@@ -39,6 +39,9 @@ class AdminChartApiTest {
 			}
 		}
 		mvc.get("/api/admin/charts/board?b=nope") { header("Authorization", "Bearer $token") }.andExpect { status { isBadRequest() } }
+		// 서버가 뜰 때 남긴 배포와 예전 배포 기록이 그날 있었던 일로 같이 온다
+		val timeline = mapper.readTree(mvc.get("/api/admin/charts/board?days=0") { header("Authorization", "Bearer $token") }.andReturn().response.contentAsString).path("timeline")
+		assertTrue(timeline.any { it.path("day").asString() == "2026-11-11" && it.path("label").asString().contains("배포") })
 	}
 
 	@Test

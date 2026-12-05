@@ -111,5 +111,17 @@ from ai_call a
 left join metrics.visitor v on v.visitor_id = a.visitor_id
 where a.feature not like 'eval%' and coalesce(v.counted, true);
 
+-- 그날 있었던 일. 지표 보드가 날짜 축 차트에 표시한다: 백엔드 배포, 장면 저장, 한 경로로 하루 5명 이상 들어온 유입.
+-- 방문이 몰린 날을 기능의 효과로 읽는 실수(11/11 SSAFY 공유)를 줄이려는 것이다
+create view metrics.timeline as
+select (o.at at time zone 'Asia/Seoul')::date "day", 'deploy' kind, '배포 ' || count(*) || '번' label
+from ops_event o group by 1
+union all
+select (v.created_at at time zone 'Asia/Seoul')::date, 'scene', '장면 저장 ' || count(*) || '건'
+from scene_version v group by 1
+union all
+select v.first_day, 'inflow', v.channel || ' 유입 ' || count(*) || '명'
+from metrics.visitor v where v.counted and v.channel <> '기록 없음' group by v.first_day, v.channel having count(*) >= 5;
+
 grant usage on schema metrics to nuanci_query_reader;
 grant select on all tables in schema metrics to nuanci_query_reader;

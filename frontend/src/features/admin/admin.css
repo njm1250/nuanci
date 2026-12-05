@@ -1523,6 +1523,15 @@
   stroke-width: 1;
   opacity: 0.6;
 }
+.adm-qchart-event {
+  stroke: var(--adm-fg-neutral-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.5;
+}
+.adm-qchart-event-mark {
+  fill: var(--adm-fg-neutral-subtle);
+}
 .adm-qchart-axis {
   stroke: var(--adm-fg-neutral-subtle);
   stroke-width: 1;
