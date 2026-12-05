@@ -16,6 +16,7 @@ import { FEATURES } from "@/features/site/lean";
 import { HomeShelf } from "@/features/landing/collection-views";
 import { isFeatureSlug } from "@/features/scene/collections";
 import { BandLights, Snowfall } from "@/features/season/season-decor";
+import { trialPlate } from "@/features/stage/plate-trials";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: SITE_URL, title: SITE_TITLE, description: SITE_DESCRIPTION, siteName: "nuanci", locale: "ko_KR", type: "website" } };
 
@@ -40,7 +41,7 @@ export default async function Home() {
   const base = first ? shuffleChoices(first).base : null;
   const pick: FirstPick | null =
     first && base?.stage
-      ? { number: first.number, context: base.context, intent: base.intent, partnerLine: base.partnerLine, partnerMotion: base.partnerIdle.motion, stage: base.stage, choices: base.choices.map((c) => ({ id: c.id, line: c.line })) }
+      ? { number: first.number, context: base.context, intent: base.intent, partnerLine: base.partnerLine, partnerMotion: base.partnerIdle.motion, stage: { ...base.stage, plate: trialPlate(first.id, base.stage) }, choices: base.choices.map((c) => ({ id: c.id, line: c.line })) }
       : null;
   return (
     // isolate: 특집 기간의 눈(Snowfall)이 페이지 바탕 바로 위, 카드와 글자 아래 층에 깔리게 한다
