@@ -2,6 +2,8 @@ package com.nuanci.scene
 
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
@@ -45,7 +47,18 @@ class SceneCatalog(
 		val published = scenes.findAllByStatusOrderBySortOrder(SceneStatus.PUBLISHED)
 		val fingerprint = published.joinToString(",") { "${it.id}:${it.currentVersion}:${it.number}" }
 		cached.get()?.let { (key, catalog) -> if (key == fingerprint) return catalog }
-		return build(published).also { cached.set(fingerprint to it) }
+		val built = build(published)
+		remember(fingerprint, built)
+		return built
+	}
+
+	// 목차를 만들며 남긴 주소 행이 트랜잭션과 함께 되돌아가면 메모리의 목차도 버려야 한다.
+	// 그래서 트랜잭션 안이면 커밋된 뒤에만 기억한다. 안 그러면 다음 발행이 메모리의 목차를 믿고 올릴 파일이 없다고 판단해, 저장소에 없는 목차를 포인터에 적는다
+	private fun remember(fingerprint: String, catalog: Catalog) {
+		if (!TransactionSynchronizationManager.isSynchronizationActive()) return cached.set(fingerprint to catalog)
+		TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+			override fun afterCommit() = cached.set(fingerprint to catalog)
+		})
 	}
 
 	// 메모리의 목차를 버린다. 운영에서는 버전 번호가 계속 올라가 지문이 겹치지 않지만, 테스트는 트랜잭션을 되돌려 같은 지문이 다시 나온다
