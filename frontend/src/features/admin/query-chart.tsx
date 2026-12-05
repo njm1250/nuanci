@@ -92,6 +92,7 @@ export function QueryChart({
   onChange,
   controls = true,
   compact = false,
+  events,
 }: {
   columns: string[];
   rows: Cell[][];
@@ -101,6 +102,8 @@ export function QueryChart({
   onChange?: (config: ChartConfig) => void;
   controls?: boolean;
   compact?: boolean;
+  // 날짜(YYYY-MM-DD)별로 그날 있었던 일. 가로축이 날짜인 세로 막대·선 차트에 표시한다
+  events?: Map<string, string>;
 }) {
   const numeric = useMemo(
     () => columns.map((_, i) => rows.some((r) => r[i] !== null) && rows.every((r) => r[i] === null || num(r[i]) !== null)),
@@ -243,7 +246,7 @@ export function QueryChart({
   } else if (!data || !data.cats.length) {
     body = <p className="adm-muted" style={{ padding: 14 }}>그릴 행이 없습니다.</p>;
   } else {
-    body = <Plot data={data} kind={kind} hover={hover} setHover={setHover} compact={compact} title={`${columns[x]}별 ${y === "all" ? "숫자 열 전체" : columns[y]}`} />;
+    body = <Plot data={data} kind={kind} hover={hover} setHover={setHover} compact={compact} events={events} title={`${columns[x]}별 ${y === "all" ? "숫자 열 전체" : columns[y]}`} />;
   }
 
   return (
@@ -270,6 +273,7 @@ function Plot({
   setHover,
   compact,
   title,
+  events,
 }: {
   data: PlotData;
   kind: "bar" | "hbar" | "line";
@@ -277,6 +281,7 @@ function Plot({
   setHover: (i: number | null) => void;
   compact: boolean;
   title: string;
+  events?: Map<string, string>;
 }) {
   const { cats, series, stacked } = data;
   const box = useRef<HTMLDivElement>(null);
@@ -390,6 +395,16 @@ function Plot({
               })}
           {horizontal ? <line x1={m.l} x2={m.l} y1={m.t} y2={m.t + ih} className="adm-qchart-axis" /> : <line x1={m.l} x2={m.l + iw} y1={m.t + ih} y2={m.t + ih} className="adm-qchart-axis" />}
           {kind === "line" && hover !== null && <line x1={center(hover)} x2={center(hover)} y1={m.t} y2={m.t + ih} className="adm-qchart-axis" />}
+          {/* 그날 있었던 일: 칸 위의 작은 표시와 옅은 점선. 무엇이었는지는 올렸을 때 상자에 적는다 */}
+          {!horizontal &&
+            cats.map((c, i) =>
+              events?.has(c) ? (
+                <g key={`e${i}`} aria-hidden>
+                  <line x1={center(i)} x2={center(i)} y1={m.t} y2={m.t + ih} className="adm-qchart-event" />
+                  <path d={`M${center(i) - 4} ${m.t - 8}h8l-4 6z`} className="adm-qchart-event-mark" />
+                </g>
+              ) : null,
+            )}
           {/* 올려 볼 수 있는 자리는 막대보다 넓게, 칸 전체로 잡는다. 키보드로도 칸을 옮겨 읽는다 */}
           {cats.map((c, i) => (
             <rect
@@ -400,7 +415,7 @@ function Plot({
               height={horizontal ? band : ih}
               fill="transparent"
               tabIndex={0}
-              aria-label={`${c}: ${series.map((s) => `${s.name} ${fmt(s.values[i])}`).join(", ")}`}
+              aria-label={`${c}: ${series.map((s) => `${s.name} ${fmt(s.values[i])}`).join(", ")}${events?.get(c) ? `. ${events.get(c)}` : ""}`}
               onMouseEnter={() => setHover(i)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
@@ -427,6 +442,7 @@ function Plot({
                 합계 <b>{fmt(totals[hover])}</b>
               </span>
             )}
+            {!horizontal && events?.get(cats[hover]) && <span className="adm-muted">{events.get(cats[hover])}</span>}
           </div>
         )}
       </div>
