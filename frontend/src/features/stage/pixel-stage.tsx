@@ -547,7 +547,7 @@ export function PixelStage({
     () =>
       plate ? (
         <>
-          <SpritePlate plate={plate} on={new Set([...flags, ...decor.map((d) => d.id)])} />
+          <SpritePlate plate={plate} on={new Set([...flags, ...decor.map((d) => d.id)])} reduced={reduced} />
           {decor.filter((d) => d.id === "mochi").map((d, i) => <SpriteDecor key={`mochi-${i}`} src={sprite("mochi-mini.png")} {...decorAt(d)} platePpu={plate.meta.ppu} tint={plate.meta.tint} />)}
         </>
       ) : (
@@ -562,7 +562,7 @@ export function PixelStage({
           decor.filter((d) => d.id === "mochi").map((d, i) => <SpriteDecor key={`mochi-${i}`} src={sprite("mochi-mini.png")} {...decorAt(d)} />)}
       </>
       ),
-    [set, wall, evening, flags, decor, spec.set, sprites, plate],
+    [set, wall, evening, flags, decor, spec.set, sprites, plate, reduced],
   );
   const ground = set.floor ?? C.floor;
   const partnerSpeech = state?.partnerSpeaks ?? state?.partnerSays ?? state?.partnerLine;

@@ -579,6 +579,8 @@ export type PlateMeta = {
   tint?: [number, number, number];
   // 장면의 깃발(flags)이나 장식(decor) id가 켜질 때만 얹는 덧그림. [그림 이름(bg/extras/<이름>.png), 왼쪽 x, 위 y]
   extras?: Record<string, [string, number, number][]>;
+  // 배경 위에서 계속 도는 덧그림(창빛 속 나뭇잎 그림자 등). 같은 크기 칸을 cols x rows 격자로 묶은 그림(bg/extras/<이름>.png)을 fps로 넘긴다
+  loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number }[];
 };
 type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
 
@@ -706,9 +708,54 @@ function PlateExtra({ meta, name, x, y }: { meta: PlateMeta; name: string; x: nu
   );
 }
 const EXTRA_Z = -1.2;
+// 도는 덧그림은 배경 바로 앞, 크리스마스 장식 같은 덧그림 뒤에 둔다
+const LOOP_Z = -1.22;
+
+// 도는 덧그림 하나. 격자 그림을 칸 크기로 잘라 보이고 시계에 맞춰 칸을 넘긴다. 칸은 늘 정수 칸 자리에 놓인다
+function PlateLoop({ meta, loop }: { meta: PlateMeta; loop: NonNullable<PlateMeta["loops"]>[number] }) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadExtra(loop.name).then((t) => {
+      if (!alive || !t) return;
+      // 같은 그림을 여러 무대(썸네일 포함)가 함께 쓰므로 칸 자리는 복사본에만 적는다
+      const own = t.clone();
+      own.repeat.set(1 / loop.cols, 1 / loop.rows);
+      setTexture(own);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [loop.name, loop.cols, loop.rows]);
+  const mesh = useRef<THREE.Mesh>(null);
+  const at = useRef(new THREE.Vector3());
+  useFrame((state) => {
+    const image = texture?.image as { width: number; height: number } | undefined;
+    if (!mesh.current || !texture || !image) return;
+    const cell = Math.floor(state.clock.elapsedTime * loop.fps) % loop.frames;
+    texture.offset.set((cell % loop.cols) / loop.cols, 1 - (Math.floor(cell / loop.cols) + 1) / loop.rows);
+    const w = image.width / loop.cols, h = image.height / loop.rows;
+    const unit = 1 / (state.camera.zoom * state.viewport.dpr);
+    const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
+    const { left, bottom } = plateCorner(state, meta);
+    const depth = at.current.set(0, 0, LOOP_Z).applyMatrix4(state.camera.matrixWorldInverse).z;
+    const v = at.current.set((left + loop.x + w / 2 - half.x) * unit, (bottom + meta.height - loop.y - h / 2 - half.y) * unit, depth);
+    mesh.current.position.copy(v.applyMatrix4(state.camera.matrixWorld));
+    mesh.current.quaternion.copy(state.camera.quaternion);
+    mesh.current.scale.set(w * unit, h * unit, 1);
+  });
+  if (!texture) return null;
+  return (
+    <mesh ref={mesh}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} toneMapped={false} />
+    </mesh>
+  );
+}
 
 // on: 이 장면에서 켜진 깃발과 장식 id. 배경 설명의 extras 중 켜진 것만 얹는다
-export function SpritePlate({ plate, on }: { plate: Plate; on?: Set<string> }) {
+// reduced: 움직임 줄이기를 켰으면 도는 덧그림을 빼고 배경(첫 칸과 같은 그림)만 둔다
+export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<string>; reduced?: boolean }) {
   const mesh = useRef<THREE.Mesh>(null);
   const front = useRef<THREE.Mesh>(null);
   const at = useRef(new THREE.Vector3());
@@ -737,6 +784,7 @@ export function SpritePlate({ plate, on }: { plate: Plate; on?: Set<string> }) {
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={plate.texture} toneMapped={false} />
       </mesh>
+      {!reduced && plate.meta.loops?.map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
       {extras.map(([name, x, y]) => (
         <PlateExtra key={`${name}-${x}-${y}`} meta={plate.meta} name={name} x={x} y={y} />
       ))}
