@@ -643,20 +643,19 @@ function loadPlate(name: string) {
 }
 
 // 이 세트의 배경 그림. 밤 그림이 없으면 낮 그림을 쓴다. 아직 모르면 undefined, 없으면 null
-// override가 있으면 그 그림을 먼저 받고, 없으면 세트 배경으로 돌아간다
-export function usePlate(set: string, time: string, on: boolean, override?: string) {
+export function usePlate(set: string, time: string, on: boolean) {
   const [plate, setPlate] = useState<{ key: string; value: Plate | null } | null>(null);
-  const name = `${set}-${time}`;
-  const key = override ? `${override}|${name}` : name;
+  const key = `${set}-${time}`;
   useEffect(() => {
     if (!on) return;
     let alive = true;
-    const base = () => loadPlate(name).then((p) => p ?? (time === "day" ? null : loadPlate(`${set}-day`)));
-    (override ? loadPlate(override).then((p) => p ?? base()) : base()).then((value) => alive && setPlate({ key, value }));
+    loadPlate(key)
+      .then((p) => p ?? (time === "day" ? null : loadPlate(`${set}-day`)))
+      .then((value) => alive && setPlate({ key, value }));
     return () => {
       alive = false;
     };
-  }, [key, name, override, set, time, on]);
+  }, [key, set, time, on]);
   if (!on) return null;
   return plate?.key === key ? plate.value : undefined;
 }

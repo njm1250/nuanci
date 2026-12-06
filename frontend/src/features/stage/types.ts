@@ -83,8 +83,6 @@ export type StageSpec = {
   flags?: string[];
   // 세트 기본 소품 위에 이 장면에만 더 붙이는 소품. 기본 소품을 빼려면 flags에 "bare"를 넣는다
   decor?: Decor[];
-  // 세트 기본 배경 대신 쓸 배경 그림 이름(bg/<이름>). 없거나 받지 못하면 세트 배경으로 돌아간다
-  plate?: string;
 };
 
 export type Placement = {

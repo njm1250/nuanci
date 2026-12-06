@@ -537,7 +537,7 @@ export function PixelStage({
   const slots = useRef<Record<Who, Slot>>({ me: { wrap: null, bubble: null }, partner: { wrap: null, bubble: null } });
   const sprites = useSpritesOn();
   // 도트 인물을 켰고 이 세트의 배경 그림이 있으면, 3D 벽·바닥·가구 대신 그 그림을 쓴다
-  const plate = usePlate(spec.set, spec.time, sprites, spec.plate);
+  const plate = usePlate(spec.set, spec.time, sprites);
   // 도트 인물을 켜면 벽·바닥 색도 인물 팔레트 쪽으로 데운다
   const wall = sprites ? warmTone(set.wall[spec.time]) : set.wall[spec.time];
   const symbol = state?.reaction ? REACTION_SYMBOLS[state.reaction] : null;
