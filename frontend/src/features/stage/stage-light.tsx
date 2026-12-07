@@ -6,7 +6,7 @@ import type { Expression } from "@/features/scene/types";
 import { IMPACT } from "./reaction-fx";
 
 // 반응 조명(실험). 상대가 반응하는 순간에만 상대 그림에 빛을 준다. 같은 감정에는 늘 같은 빛이다.
-// - 충격(shocked): 정면에서 번쩍 한 뒤 네 단으로 꺼진다
+// - 충격(shocked): 정면에서 번쩍 한 뒤, 반응하는 동안 핏기가 가신 푸른 빛이 남는다
 // - 어지러움(dizzy): 머리 둘레를 빛 하나가 돈다
 // - 분노(angry): 턱 밑에서 붉은 빛이 올려 비춘다
 // - 낙담(그늘선이 내릴 때): 머리 위 빛만 남아 몸 아래쪽이 푸른 그늘로 가라앉는다
@@ -79,14 +79,17 @@ export function aimReactionLight(u: LitUniforms, light: ReactionLight | undefine
   const still = Boolean(light.reduced);
   let moving = false;
   if (e === "shocked") {
-    // 번쩍: 0.12초씩 네 단(밝음 → 셋째 단 → 둘째 단 → 첫째 단 → 꺼짐). 움직임 줄이기면 둘째 단에 머문다
-    const step = still ? 2 : Math.max(0, 4 - Math.floor(since / 0.12));
-    moving = !still && step > 0;
-    // 번쩍이 끝나면 빛도 걷는다. 그늘만 남으면 털·머리가 지저분해 보였다
-    if (step > 0) {
+    // 번쩍: 0.12초씩 세 단(흰 빛 밝음 → 중간 → 약함)으로 줄고, 그 뒤 반응하는 동안은 핏기가 가신 푸른 빛이 머리 앞 위에서 계속 비춘다.
+    // 움직임 줄이기면 번쩍 없이 푸른 빛만 둔다
+    const flash = still ? 0 : Math.max(0, 3 - Math.floor(since / 0.12));
+    moving = flash > 0;
+    if (flash > 0) {
       pos[0].set(body.cx + flip * 24, body.face + 6, 40, 300);
-      const k = step / 4;
+      const k = (flash + 1) / 4;
       pool[0].set(1.1 * k, 1.1 * k, 1.15 * k);
+    } else {
+      pos[0].set(body.cx + flip * 18, body.face + 34, 44, 240);
+      pool[0].set(0.3, 0.42, 0.75);
     }
   } else if (e === "dizzy") {
     const a = still ? 0.6 : since * Math.PI * 2 * 1.1;
