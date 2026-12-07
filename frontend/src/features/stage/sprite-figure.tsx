@@ -255,11 +255,13 @@ export function SpriteFigure({
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
   // 반응 조명: light를 받은 인물(상대)만 시트·소품과 같은 배치의 노멀맵을 받아, 반응하는 동안 감정별 빛을 받는다
+  // 노멀맵은 시트를 다 받은 뒤에 받는다. 첫 화면에 쓰는 그림과 같이 받으면 무대가 늦게 뜬다
   const lightOn = Boolean(light);
+  const fetchNormals = lightOn && sprite !== null;
   const litU = useMemo(() => (lightOn ? makeLitUniforms() : null), [lightOn]);
-  const bodyLit = useLit(useNormal(lightOn ? spriteAt(`normals/${name}.png`) : null), litU);
-  const propLit = useLit(useNormal(lightOn ? spriteAt("normals/props.png") : null), litU);
-  const wearLit = useLit(useNormal(lightOn ? spriteAt("normals/wear.png") : null), litU);
+  const bodyLit = useLit(useNormal(fetchNormals ? spriteAt(`normals/${name}.png`) : null), litU);
+  const propLit = useLit(useNormal(fetchNormals ? spriteAt("normals/props.png") : null), litU);
+  const wearLit = useLit(useNormal(fetchNormals ? spriteAt("normals/wear.png") : null), litU);
   const lightStart = useRef({ key: "", at: 0 });
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
