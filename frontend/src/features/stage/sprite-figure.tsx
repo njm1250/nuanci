@@ -1,14 +1,14 @@
 "use client";
 
 import { type RootState, useFrame } from "@react-three/fiber";
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
 import { speechLevel } from "@/features/scene/sfx";
 import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
-import { LightContext, useLit, useNormal } from "./stage-light";
+import { aimReactionLight, makeLitUniforms, type ReactionLight, useLit, useNormal } from "./stage-light";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
 // 숨쉬기·동작·표정 프레임이 128칸 정사각형으로 한 장에 들어 있고, 설명이 어느 칸이 무엇인지 적는다
@@ -190,6 +190,7 @@ export function SpriteFigure({
   talkKey = 0,
   talkLine,
   voice,
+  light,
 }: {
   id: CastId;
   placement: Placement;
@@ -215,6 +216,8 @@ export function SpriteFigure({
   talkKey?: number;
   talkLine?: string;
   voice?: "me" | "partner";
+  // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
+  light?: ReactionLight;
 }) {
   // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
   const [missing, setMissing] = useState<string[]>([]);
@@ -251,12 +254,13 @@ export function SpriteFigure({
     };
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
-  // 움직이는 빛 실험: 켜져 있으면 시트·소품·꾸미기 그림과 같은 배치의 노멀맵을 받는다
-  const lightOn = Boolean(useContext(LightContext));
-  const flipSign = placement.facing < 0 ? -1 : 1;
-  const bodyLit = useLit(useNormal(lightOn ? spriteAt(`normals/${name}.png`) : null), flipSign);
-  const propLit = useLit(useNormal(lightOn ? spriteAt("normals/props.png") : null), flipSign);
-  const wearLit = useLit(useNormal(lightOn ? spriteAt("normals/wear.png") : null), flipSign);
+  // 반응 조명: light를 받은 인물(상대)만 시트·소품과 같은 배치의 노멀맵을 받아, 반응하는 동안 감정별 빛을 받는다
+  const lightOn = Boolean(light);
+  const litU = useMemo(() => (lightOn ? makeLitUniforms() : null), [lightOn]);
+  const bodyLit = useLit(useNormal(lightOn ? spriteAt(`normals/${name}.png`) : null), litU);
+  const propLit = useLit(useNormal(lightOn ? spriteAt("normals/props.png") : null), litU);
+  const wearLit = useLit(useNormal(lightOn ? spriteAt("normals/wear.png") : null), litU);
+  const lightStart = useRef({ key: "", at: 0 });
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
   const propTex = useRef<THREE.Texture | null>(null);
@@ -401,6 +405,13 @@ export function SpriteFigure({
     const cellLeft = view.x / unit + half.x - meta.cell / 2;
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
+    if (litU) {
+      const key = `${light?.expression ?? ""}|${light?.gloom ? 1 : 0}|${light?.shot ?? ""}`;
+      if (lightStart.current.key !== key) lightStart.current = { key, at: now };
+      const crown = cellBottom + meta.cell - (meta.anchors?.[index]?.[0] ?? meta.top);
+      const body = { cx: cellLeft + meta.cell / 2, crown, face: crown - 28, feet: cellBottom + meta.cell - (meta.bottom + 1) };
+      if (aimReactionLight(litU, light, now - lightStart.current.at, body, flip)) state.invalidate();
+    }
     mesh.current.position.copy(view.applyMatrix4(state.camera.matrixWorld));
     // 좌석·서는 자리에 맞춰 옮겼으면 말풍선과 그림자도 옮긴 자리를 따라간다
     if (seat || stand !== undefined) x = mesh.current.position.x;
@@ -591,12 +602,12 @@ export type PlateMeta = {
   // 배경 위에서 계속 도는 덧그림(창빛 속 나뭇잎 그림자 등). 같은 크기 칸을 cols x rows 격자로 묶은 그림(bg/extras/<이름>.png)을 fps로 넘긴다
   loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number }[];
 };
-type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture; name: string };
+type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
 
 const cornerAt = new THREE.Vector3();
 // 배경 그림의 왼쪽·아래 모서리(화면 픽셀, 아래에서 위로 센다). 바닥 줄이 무대 바닥에, 가로 가운데가 무대 가운데에 온다.
 // 배경과 앉은 인물이 같은 계산을 써야 좌석이 칸 단위로 맞는다
-export function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
+function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
   const unit = 1 / (state.camera.zoom * state.viewport.dpr);
   const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
   const v = cornerAt.set(0, 0, -1.25).applyMatrix4(state.camera.matrixWorldInverse);
@@ -638,7 +649,7 @@ function loadPlate(name: string) {
         if (!meta) return null;
         const [texture, front] = await Promise.all([loadTexture(sprite(`bg/${name}.png`)), meta.front ? loadTexture(sprite(`bg/${name}-front.png`)) : undefined]);
         failedPlates.delete(name);
-        return { meta, texture, front, name };
+        return { meta, texture, front };
       })
       .catch(() => {
         // 한 번 실패를 기억해 두면 그 방문 내내 모든 무대·썸네일이 배경 없이 그려졌다(12/05). 다음에 다시 받게 지운다
@@ -769,9 +780,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
   const front = useRef<THREE.Mesh>(null);
   const at = useRef(new THREE.Vector3());
   const extras = Object.entries(plate.meta.extras ?? {}).flatMap(([key, list]) => (on?.has(key) ? list : []));
-  const lightOn = Boolean(useContext(LightContext));
-  const plateLit = useLit(useNormal(lightOn ? sprite(`normals/bg/${plate.name}.png`) : null));
-  const frontLit = useLit(useNormal(lightOn && plate.front ? sprite(`normals/bg/${plate.name}-front.png`) : null));
+
   useFrame((state) => {
     if (!mesh.current) return;
     const { width, height } = plate.meta;
@@ -794,7 +803,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
     <>
       <mesh ref={mesh} renderOrder={-1}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial key={plateLit.onBeforeCompile ? "lit" : "flat"} map={plate.texture} toneMapped={false} {...plateLit} />
+        <meshBasicMaterial map={plate.texture} toneMapped={false} />
       </mesh>
       {!reduced && plate.meta.loops?.map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
       {extras.map(([name, x, y]) => (
@@ -803,7 +812,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
       {plate.front && (
         <mesh ref={front}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial key={frontLit.onBeforeCompile ? "lit" : "flat"} map={plate.front} transparent alphaTest={0.5} toneMapped={false} {...frontLit} />
+          <meshBasicMaterial map={plate.front} transparent alphaTest={0.5} toneMapped={false} />
         </mesh>
       )}
     </>

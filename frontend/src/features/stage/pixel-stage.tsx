@@ -9,8 +9,8 @@ import { CAST, HEROES } from "./cast";
 import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
-import { plateCorner, plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
-import { LightContext, makeLightUniforms, StageLights, useLightMode } from "./stage-light";
+import { plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
+import { useReactionLightOn } from "./stage-light";
 import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
@@ -539,9 +539,8 @@ export function PixelStage({
   const sprites = useSpritesOn();
   // 도트 인물을 켰고 이 세트의 배경 그림이 있으면, 3D 벽·바닥·가구 대신 그 그림을 쓴다
   const plate = usePlate(spec.set, spec.time, sprites);
-  // 움직이는 빛 실험(?light=1·mouse). 장면 목록 썸네일처럼 찍기만 하는 무대에는 켜지 않는다
-  const lightMode = useLightMode();
-  const lightUniforms = useMemo(() => (lightMode !== "0" && sprites && !onSnapshot ? makeLightUniforms() : null), [lightMode, sprites, onSnapshot]);
+  // 반응 조명 실험(?light=0이면 끔). 장면 목록 썸네일처럼 찍기만 하는 무대에는 켜지 않는다
+  const reactionLight = useReactionLightOn() && !onSnapshot;
   // 도트 인물을 켜면 벽·바닥 색도 인물 팔레트 쪽으로 데운다
   const wall = sprites ? warmTone(set.wall[spec.time]) : set.wall[spec.time];
   const symbol = state?.reaction ? REACTION_SYMBOLS[state.reaction] : null;
@@ -698,8 +697,6 @@ export function PixelStage({
         // 크기는 화면에 보이는 크기가 아니라 자리 크기(offsetWidth)로 잰다. 클로즈업 중 화면째 2배가 된 크기를 재 두면 클로즈업이 끝나도 무대가 엉뚱한 곳을 그렸다
         resize={{ offsetSize: true }}
       >
-        <LightContext.Provider value={lightUniforms}>
-        {lightUniforms && <StageLights uniforms={lightUniforms} meta={plate?.meta} corner={(st) => plateCorner(st, plate!.meta)} mode={lightMode} />}
         <Rig />
         {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} broken={() => sprites && plateFailed(spec.set, spec.time)} />}
         {busy && !paused && <Ticker />}
@@ -752,12 +749,12 @@ export function PixelStage({
             talkKey={lineKey(partnerSpoken)}
             talkLine={partnerSpoken}
             voice="partner"
+            light={reactionLight ? { expression: state?.reaction, gloom: state?.gloom, shot: shot?.mood, reduced } : undefined}
           />
         ) : (
           partnerFigure
         )}
         </group>
-        </LightContext.Provider>
       </Canvas>
 
       {state?.cutIn && (

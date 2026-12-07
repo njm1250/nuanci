@@ -1,96 +1,113 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
-import type { PlateMeta } from "./sprite-figure";
+import type { Expression } from "@/features/scene/types";
+import { IMPACT } from "./reaction-fx";
 
-// 움직이는 빛(실험). 도트 그림마다 노멀맵(public/sprites/normals/<같은 이름>.png)을 두고, 무대의 점광원으로 칸마다 명암을 계산한다.
-// 도트 원칙대로 부드러운 그라데이션 대신 단을 끊어 칠하고, 단 경계에만 체크무늬를 넣는다.
-// 빛 쪽은 원래 그림 그대로 두고 반대쪽만 푸른 그늘로 낮춘다(밝히면 피부가 하얗게 바랬다). 빛 웅덩이(pool)는 평평한 면도 밝힌다
-export type PlateLight = {
-  // 배경 그림 칸 좌표(왼쪽 위 기준)와 그림 앞으로 떨어진 높이(칸), 닿는 반경(칸)
-  x: number;
-  y: number;
-  z?: number;
-  r: number;
-  // 빛 웅덩이 색(sRGB 0~1). 없으면 명암만 만든다
-  pool?: [number, number, number];
-  // 좌우로 흔들리는 폭(칸)과 한 번 오가는 시간(초). 노래방 조명처럼 움직이는 빛
-  sway?: [number, number];
-};
+// 반응 조명(실험). 상대가 반응하는 순간에만 상대 그림에 빛을 준다. 같은 감정에는 늘 같은 빛이다.
+// - 충격(shocked): 정면에서 번쩍 한 뒤 네 단으로 꺼진다
+// - 어지러움(dizzy): 머리 둘레를 빛 하나가 돈다
+// - 분노(angry): 턱 밑에서 붉은 빛이 올려 비춘다
+// - 낙담(그늘선이 내릴 때): 머리 위 빛만 남아 몸 아래쪽이 푸른 그늘로 가라앉는다
+// - 반응 컷신: 위 빛에 더해, 집중선 배경 색의 역광이 실루엣 가장자리를 두른다
+// 명암은 그림마다 둔 노멀맵(public/sprites/normals/<같은 이름>.png)으로 칸마다 계산하고, 도트 원칙대로 단을 끊고 단 경계에만 체크무늬를 넣는다
+const MAX = 2;
 
-const MAX = 4;
 const KEY = "nuanci.light";
 const subscribe = (on: () => void) => {
   window.addEventListener("storage", on);
   return () => window.removeEventListener("storage", on);
 };
-// 주소에 ?light=1(세트 빛), ?light=mouse(누른 곳·커서를 따라오는 빛), ?light=0(끔)을 붙여 열면 기기에 기억한다
-const readMode = () => {
+// 주소에 ?light=0을 붙여 연 기기만 끈다(비교용)
+const readOn = () => {
   try {
     const asked = new URLSearchParams(location.search).get("light");
-    if (asked === "1" || asked === "0" || asked === "mouse") localStorage.setItem(KEY, asked);
-    return localStorage.getItem(KEY) ?? "0";
+    if (asked === "1" || asked === "0") localStorage.setItem(KEY, asked);
+    return localStorage.getItem(KEY) !== "0";
   } catch {
-    return "0";
+    return false;
   }
 };
-export function useLightMode() {
-  return useSyncExternalStore(subscribe, readMode, () => "0");
+export function useReactionLightOn() {
+  return useSyncExternalStore(subscribe, readOn, () => false);
 }
 
-export type LightUniforms = {
+export type ShotMood = "good" | "meh" | "bad" | "angry";
+export type ReactionLight = { expression?: Expression | null; gloom?: boolean; shot?: ShotMood; reduced?: boolean };
+
+// 역광 색: 컷신 배경(SHOT_PALETTE)보다 몇 단 밝은 같은 색
+const RIM: Record<ShotMood, [number, number, number]> = {
+  bad: [0.55, 0.68, 1],
+  meh: [0.75, 0.8, 0.95],
+  good: [1, 0.82, 0.92],
+  angry: [1, 0.42, 0.5],
+};
+
+export type LitUniforms = {
+  uFlip: { value: number };
   uLightPos: { value: THREE.Vector4[] };
   uLightPool: { value: THREE.Vector3[] };
+  uSink: { value: number };
+  uRim: { value: THREE.Vector3 };
 };
-export const LightContext = createContext<LightUniforms | null>(null);
 
-export function makeLightUniforms(): LightUniforms {
+export function makeLitUniforms(): LitUniforms {
   return {
+    uFlip: { value: 1 },
     uLightPos: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
     uLightPool: { value: Array.from({ length: MAX }, () => new THREE.Vector3()) },
+    uSink: { value: 0 },
+    uRim: { value: new THREE.Vector3() },
   };
 }
 
-// 세트에 빛이 적혀 있지 않으면 인물 그림의 빛 방향(왼쪽 위 창)에 해를 하나 둔다
-const DEFAULT_LIGHTS: PlateLight[] = [{ x: -60, y: 40, z: 90, r: 900 }];
+// 이 칸에 그린 상대의 자리(캔버스 픽셀, 아래에서 위로)
+export type Body = { cx: number; face: number; crown: number; feet: number };
 
-// 빛 위치를 매 칸 화면 픽셀(gl_FragCoord)로 옮겨 적는다. 캔버스는 무대 한 칸 = 그리기 픽셀 하나로 그려서 gl_FragCoord가 곧 무대 칸이다
-export function StageLights({ uniforms, meta, corner, mode }: { uniforms: LightUniforms; meta?: PlateMeta; corner: (s: Parameters<Parameters<typeof useFrame>[0]>[0]) => { left: number; bottom: number }; mode: string }) {
-  const lights = (meta as (PlateMeta & { lights?: PlateLight[] }) | undefined)?.lights ?? DEFAULT_LIGHTS;
-  const moving = mode === "mouse" || lights.some((l) => l.sway);
-  useFrame((state) => {
-    const h = state.size.height * state.viewport.dpr;
-    const w = state.size.width * state.viewport.dpr;
-    const c = meta ? corner(state) : { left: 0, bottom: 0 };
-    const top = c.bottom + (meta?.height ?? h);
-    const t = state.clock.elapsedTime;
-    const list = mode === "mouse" ? [{ x: 0, y: 0, z: 30, r: 240, pool: [0.5, 0.42, 0.26] as [number, number, number] }] : lights.slice(0, MAX);
-    list.forEach((l, i) => {
-      let x = c.left + l.x;
-      let y = top - l.y;
-      if (mode === "mouse") {
-        x = ((state.pointer.x + 1) / 2) * w;
-        y = ((state.pointer.y + 1) / 2) * h;
-      } else if (l.sway) {
-        x += Math.sin((t / l.sway[1]) * Math.PI * 2) * l.sway[0];
-      }
-      uniforms.uLightPos.value[i].set(Math.round(x), Math.round(y), l.z ?? 40, l.r);
-      const p = l.pool ?? [0, 0, 0];
-      // 셰이더는 선형 색으로 계산한다
-      uniforms.uLightPool.value[i].set(p[0], p[1], p[2]);
-    });
-    // 쓰지 않는 자리는 반경 0으로 둬 셰이더가 건너뛴다
-    for (let i = list.length; i < MAX; i++) uniforms.uLightPos.value[i].set(0, 0, 1, 0);
-    if (moving) state.invalidate();
-  });
-  return null;
+// 반응과 반응이 시작된 뒤 지난 시간(초)으로 빛 자리와 색을 정해 적는다. 빛이 움직이는 동안이면 true(다음 칸을 다시 그려야 한다)
+export function aimReactionLight(u: LitUniforms, light: ReactionLight | undefined, since: number, body: Body, flip: number) {
+  const pos = u.uLightPos.value;
+  const pool = u.uLightPool.value;
+  pos.forEach((p) => p.set(0, 0, 1, 0));
+  pool.forEach((p) => p.set(0, 0, 0));
+  u.uRim.value.set(0, 0, 0);
+  u.uSink.value = 0;
+  u.uFlip.value = flip;
+  const e = light?.expression;
+  if (!light || !e) return false;
+  const still = Boolean(light.reduced);
+  let moving = false;
+  if (e === "shocked") {
+    // 번쩍: 0.12초씩 네 단(밝음 → 셋째 단 → 둘째 단 → 첫째 단 → 꺼짐). 움직임 줄이기면 둘째 단에 머문다
+    const step = still ? 2 : Math.max(0, 4 - Math.floor(since / 0.12));
+    moving = !still && step > 0;
+    // 번쩍이 끝나면 빛도 걷는다. 그늘만 남으면 털·머리가 지저분해 보였다
+    if (step > 0) {
+      pos[0].set(body.cx + flip * 24, body.face + 6, 40, 300);
+      const k = step / 4;
+      pool[0].set(1.1 * k, 1.1 * k, 1.15 * k);
+    }
+  } else if (e === "dizzy") {
+    const a = still ? 0.6 : since * Math.PI * 2 * 1.1;
+    moving = !still;
+    pos[0].set(body.cx + Math.cos(a) * 34, body.crown - 6 + Math.sin(a) * 10, 18, 110);
+    pool[0].set(0.7, 0.62, 0.25);
+  } else if (e === "angry") {
+    // 턱 바로 밑 앞쪽에서 올려 비춘다. 아래를 향한 턱·앞머리 밑은 붉게, 위를 향한 정수리는 그늘로
+    pos[0].set(body.cx + flip * 4, body.face - 30, 20, 120);
+    pool[0].set(0.95, 0.14, 0.1);
+  } else if (light.gloom) {
+    pos[0].set(body.cx, body.crown + 30, 14, 150);
+    u.uSink.value = 0.3;
+  }
+  if (light.shot && IMPACT.has(e)) u.uRim.value.set(...RIM[light.shot]);
+  return moving;
 }
 
 const normalCache = new Map<string, Promise<THREE.Texture | null>>();
 // 노멀맵 한 장. 없으면 null(그 그림은 빛을 받지 않는다)
-export function loadNormal(url: string) {
+function loadNormal(url: string) {
   let p = normalCache.get(url);
   if (!p) {
     p = new THREE.TextureLoader()
@@ -126,15 +143,20 @@ uniform sampler2D uNormalMap;
 uniform float uFlip;
 uniform vec4 uLightPos[${MAX}];
 uniform vec3 uLightPool[${MAX}];
+uniform float uSink;
+uniform vec3 uRim;
 `;
 
-// 단 크기·그늘 색·경계 체크무늬 폭. 그늘은 한 단에 sRGB로 약 0.9배(선형 0.79), 살짝 푸르게
+// 그늘: 한 단에 sRGB 약 0.9배(선형 0.79), 살짝 푸르게, 최대 3단. uSink만큼 빛에서 먼 곳을 더 낮춘다(낙담).
+// 빛 웅덩이: 빛 색으로 물들이는 단, 최대 6단.
+// 역광: 실루엣 바깥(투명)이 옆·위로 2칸째에 있고(1칸 띠) 노멀도 그쪽을 보는 칸만 역광 색으로 반쯤 칠한다. 맨 바깥 외곽선 칸은 그대로 둔다
 const BODY = /* glsl */ `
 {
   vec3 nrm = texture2D(uNormalMap, vMapUv).xyz * 2.0 - 1.0;
   nrm.x *= uFlip;
   nrm = normalize(nrm);
   vec2 cell = floor(gl_FragCoord.xy) + 0.5;
+  float checker = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);
   float delta = 0.0;
   vec3 pool = vec3(0.0);
   for (int i = 0; i < ${MAX}; i++) {
@@ -142,40 +164,52 @@ const BODY = /* glsl */ `
     vec3 L = vec3(uLightPos[i].xy - cell, uLightPos[i].z);
     float d = length(L);
     L /= d;
-    float att = pow(clamp(1.0 - d / uLightPos[i].w, 0.0, 1.0), 1.2);
-    delta += 1.4 * (max(dot(nrm, L), 0.0) - L.z) * att;
-    pool += uLightPool[i] * max(dot(nrm, L), 0.0) * att;
+    float att = pow(clamp(1.0 - d / uLightPos[i].w, 0.0, 1.0), 1.1);
+    float lit = max(dot(nrm, L), 0.0);
+    delta += 1.6 * (lit - L.z) * att;
+    if (i == 0) delta -= uSink * (1.0 - att);
+    pool += uLightPool[i] * lit * att;
   }
-  float checker = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);
   float x = delta / 0.08;
   float f = fract(x);
   float q = abs(f - 0.5) < 0.18 ? floor(x) + checker : floor(x + 0.5);
-  float s = clamp(-q, 0.0, 3.0);
-  diffuseColor.rgb *= pow(vec3(0.79, 0.79, 0.91), vec3(s));
+  diffuseColor.rgb *= pow(vec3(0.79, 0.79, 0.91), vec3(clamp(-q, 0.0, 3.0)));
   float pm = max(pool.r, max(pool.g, pool.b));
   if (pm > 0.0) {
     float y = pm / 0.05;
     float g = fract(y);
     float k = abs(g - 0.5) < 0.18 ? floor(y) + checker : floor(y + 0.5);
-    diffuseColor.rgb *= 1.0 + (pool / pm) * min(k, 4.0) * 0.05;
+    // 빛 색 쪽 채널은 올리고 나머지는 살짝 눌러 색이 물들게 한다(빨간 빛이면 초록·파랑이 내려간다)
+    diffuseColor.rgb *= 1.0 + (pool / pm - 0.35) * min(k, 6.0) * 0.07;
+  }
+  if (uRim.r + uRim.g + uRim.b > 0.0) {
+    vec2 texel = 1.0 / vec2(textureSize(map, 0));
+    float side = 0.0;
+    for (int s = 2; s <= 2; s++) {
+      float fs = float(s);
+      side = max(side, step(texture2D(map, vMapUv + vec2(texel.x * fs * uFlip, 0.0)).a, 0.5) * step(0.2, nrm.x));
+      side = max(side, step(texture2D(map, vMapUv - vec2(texel.x * fs * uFlip, 0.0)).a, 0.5) * step(0.2, -nrm.x));
+      side = max(side, step(texture2D(map, vMapUv + vec2(0.0, texel.y * fs)).a, 0.5) * step(0.2, nrm.y));
+    }
+    float edge = max(max(step(texture2D(map, vMapUv + vec2(texel.x, 0.0)).a, 0.5), step(texture2D(map, vMapUv - vec2(texel.x, 0.0)).a, 0.5)), step(texture2D(map, vMapUv + vec2(0.0, texel.y)).a, 0.5));
+    diffuseColor.rgb = mix(diffuseColor.rgb, pow(uRim, vec3(2.2)), 0.55 * side * (1.0 - edge));
   }
 }
 `;
 
-// 재질에 넘길 onBeforeCompile. 빛이 꺼졌거나 노멀맵이 없으면 undefined를 돌려 기본 재질 그대로 그린다
-export function useLit(normal: THREE.Texture | null, flip = 1) {
-  const uniforms = useContext(LightContext);
-  const own = useMemo(() => ({ uNormalMap: { value: normal }, uFlip: { value: flip } }), [normal, flip]);
+// 재질에 넘길 onBeforeCompile. 빛이 꺼졌거나 노멀맵이 없으면 빈 값을 돌려 기본 재질 그대로 그린다
+export function useLit(normal: THREE.Texture | null, shared: LitUniforms | null) {
+  const own = useMemo(() => ({ uNormalMap: { value: normal } }), [normal]);
   return useMemo(() => {
-    if (!uniforms || !normal) return {};
+    if (!shared || !normal) return {};
     return {
-      customProgramCacheKey: () => "nuanci-lit",
+      customProgramCacheKey: () => "nuanci-reaction-lit",
       onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
-        Object.assign(shader.uniforms, uniforms, own);
+        Object.assign(shader.uniforms, shared, own);
         shader.fragmentShader = shader.fragmentShader
           .replace("void main() {", `${FRAG}\nvoid main() {`)
           .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>\n${BODY}`);
       },
     };
-  }, [uniforms, normal, own]);
+  }, [shared, normal, own]);
 }
