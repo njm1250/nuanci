@@ -60,7 +60,9 @@ class ReviewStore(private val jdbc: JdbcClient) {
 		val now = Instant.now()
 		val next = if (knew) box + 1 else 1
 		val mastered = knew && box >= STEPS.size
-		jdbc.sql("update review_card set box = :box, due_at = :due, reviewed_at = :now, mastered_at = :mastered where id = :id")
+		// 읽은 단계 그대로일 때만 바꾼다. 같은 카드에 답이 동시에 두 번 오면(두 번 누름, 탭 두 개) 먼저 온 답만 남기고 나중 답은 처리된 것으로 본다
+		jdbc.sql("update review_card set box = :box, due_at = :due, reviewed_at = :now, mastered_at = :mastered where id = :id and box = :old and mastered_at is null")
+			.param("old", box)
 			.param("box", next.coerceAtMost(STEPS.size))
 			.param("due", java.sql.Timestamp.from(now.plus(STEPS[(next - 1).coerceAtMost(STEPS.size - 1)])))
 			.param("now", java.sql.Timestamp.from(now))

@@ -80,6 +80,11 @@ class SceneApiTest {
 			contentType = MediaType.APPLICATION_JSON
 			content = """{"status":"draft"}"""
 		}.andExpect { status { isNoContent() } }
+		mvc.patch("/api/admin/scenes/nope/status") {
+			header("Authorization", "Bearer $token")
+			contentType = MediaType.APPLICATION_JSON
+			content = """{"status":"draft"}"""
+		}.andExpect { status { isNotFound() } }
 		mvc.get("/api/scenes/touch-grass").andExpect { status { isNotFound() } }
 
 		val body = mvc.get("/api/admin/scenes") { header("Authorization", "Bearer $token") }.andExpect { status { isOk() } }.andReturn().response.contentAsString

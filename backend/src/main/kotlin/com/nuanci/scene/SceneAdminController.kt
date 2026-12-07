@@ -80,8 +80,12 @@ class SceneAdminController(
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun status(@PathVariable id: String, @RequestBody req: StatusRequest, @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) auth: String?) {
 		sessions.require(auth)
-		if (!scenes.existsById(id)) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-		store.setStatus(id, req.status)
+		// 있는지 확인과 상태 변경을 setStatus의 한 트랜잭션에서 한다. 따로 확인하면 그 사이에 장면이 사라질 때 404가 아니라 500이 난다
+		try {
+			store.setStatus(id, req.status)
+		} catch (_: NoSuchElementException) {
+			throw ResponseStatusException(HttpStatus.NOT_FOUND)
+		}
 	}
 
 	@ExceptionHandler(IllegalArgumentException::class)
