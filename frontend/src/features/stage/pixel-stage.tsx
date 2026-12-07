@@ -441,6 +441,8 @@ export type StageState = {
   // 머무는 반응: 상대 이마에 그늘선(縦線)을 내린다. dim이면 무대를 살짝 어둡게 한다(슬픔·졸림)
   gloom?: boolean;
   dim?: boolean;
+  // 상대가 지금 반응하는 중인지. reaction은 말을 고르는 순간부터 차 있어서, 반응 조명은 이 값이 켜진 뒤에만 준다
+  reacting?: boolean;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -749,7 +751,7 @@ export function PixelStage({
             talkKey={lineKey(partnerSpoken)}
             talkLine={partnerSpoken}
             voice="partner"
-            light={reactionLight ? { expression: state?.reaction, gloom: state?.gloom, shot: shot?.mood, reduced } : undefined}
+            light={reactionLight ? { expression: state?.reacting ? state.reaction : null, gloom: state?.gloom, shot: shot?.mood, reduced } : undefined}
           />
         ) : (
           partnerFigure

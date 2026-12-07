@@ -406,7 +406,8 @@ export function SpriteFigure({
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
     if (litU) {
-      const key = `${light?.expression ?? ""}|${light?.gloom ? 1 : 0}|${light?.shot ?? ""}`;
+      // 한 반응(무대 반응 번호 + 표정)에 한 번만 시작 시각을 잡는다. 컷신이 열리고 닫혀도 다시 잡지 않아야 번쩍이 한 번만 터진다
+      const key = light?.expression ? `${motionKey}:${light.expression}` : "";
       if (lightStart.current.key !== key) lightStart.current = { key, at: now };
       const crown = cellBottom + meta.cell - (meta.anchors?.[index]?.[0] ?? meta.top);
       const body = { cx: cellLeft + meta.cell / 2, crown, face: crown - 28, feet: cellBottom + meta.cell - (meta.bottom + 1) };
