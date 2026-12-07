@@ -1,13 +1,14 @@
 "use client";
 
 import { type RootState, useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { Expression, Motion } from "@/features/scene/types";
 import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
 import { speechLevel } from "@/features/scene/sfx";
 import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
+import { LightContext, useLit, useNormal } from "./stage-light";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
 // 숨쉬기·동작·표정 프레임이 128칸 정사각형으로 한 장에 들어 있고, 설명이 어느 칸이 무엇인지 적는다
@@ -46,6 +47,8 @@ type WearMeta = {
 // 도트 그림 파일은 저장소에 두지 않고(콘텐츠 비공개 원칙) 음성과 같은 CDN의 /sprites 아래에 올린다. 로컬 개발은 public/sprites에서 읽는다.
 // 그림을 다시 올리면 sprite-version.ts의 SPRITE_VERSION을 바꿔 브라우저·CDN 캐시를 비켜 간다
 export const sprite = (path: string) => `${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/${path}?v=${SPRITE_VERSION}`;
+// 인물 컴포넌트 안에서는 시트 상태 이름(sprite)이 이 함수를 가려서 따로 둔다
+const spriteAt = sprite;
 
 // 아직 받는 중인 도트 그림 수. 장면 목록 썸네일은 이 수가 0이 된 뒤에 찍는다(CDN에서 받는 동안 찍으면 3D 대체 그림이 찍혀 기기에 남았다)
 let pending = 0;
@@ -248,6 +251,12 @@ export function SpriteFigure({
     };
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
+  // 움직이는 빛 실험: 켜져 있으면 시트·소품·꾸미기 그림과 같은 배치의 노멀맵을 받는다
+  const lightOn = Boolean(useContext(LightContext));
+  const flipSign = placement.facing < 0 ? -1 : 1;
+  const bodyLit = useLit(useNormal(lightOn ? spriteAt(`normals/${name}.png`) : null), flipSign);
+  const propLit = useLit(useNormal(lightOn ? spriteAt("normals/props.png") : null), flipSign);
+  const wearLit = useLit(useNormal(lightOn ? spriteAt("normals/wear.png") : null), flipSign);
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
   const propTex = useRef<THREE.Texture | null>(null);
@@ -486,26 +495,26 @@ export function SpriteFigure({
       {sprite && (
         <mesh ref={mesh}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
         </mesh>
       )}
       {worn &&
         Object.entries(worn.textures).map(([id, texture]) => (
           <mesh key={id} ref={(m) => void (wearMeshes.current[id] = m)} visible={false}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+            <meshBasicMaterial key={wearLit.onBeforeCompile ? "lit" : "flat"} map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...wearLit} />
           </mesh>
         ))}
       {held && (
         <mesh ref={propMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={held.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={propLit.onBeforeCompile ? "lit" : "flat"} map={held.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...propLit} />
         </mesh>
       )}
       {handTex && (
         <mesh ref={handMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
         </mesh>
       )}
     </group>
@@ -582,12 +591,12 @@ export type PlateMeta = {
   // 배경 위에서 계속 도는 덧그림(창빛 속 나뭇잎 그림자 등). 같은 크기 칸을 cols x rows 격자로 묶은 그림(bg/extras/<이름>.png)을 fps로 넘긴다
   loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number }[];
 };
-type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
+type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture; name: string };
 
 const cornerAt = new THREE.Vector3();
 // 배경 그림의 왼쪽·아래 모서리(화면 픽셀, 아래에서 위로 센다). 바닥 줄이 무대 바닥에, 가로 가운데가 무대 가운데에 온다.
 // 배경과 앉은 인물이 같은 계산을 써야 좌석이 칸 단위로 맞는다
-function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
+export function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
   const unit = 1 / (state.camera.zoom * state.viewport.dpr);
   const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
   const v = cornerAt.set(0, 0, -1.25).applyMatrix4(state.camera.matrixWorldInverse);
@@ -629,7 +638,7 @@ function loadPlate(name: string) {
         if (!meta) return null;
         const [texture, front] = await Promise.all([loadTexture(sprite(`bg/${name}.png`)), meta.front ? loadTexture(sprite(`bg/${name}-front.png`)) : undefined]);
         failedPlates.delete(name);
-        return { meta, texture, front };
+        return { meta, texture, front, name };
       })
       .catch(() => {
         // 한 번 실패를 기억해 두면 그 방문 내내 모든 무대·썸네일이 배경 없이 그려졌다(12/05). 다음에 다시 받게 지운다
@@ -760,6 +769,9 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
   const front = useRef<THREE.Mesh>(null);
   const at = useRef(new THREE.Vector3());
   const extras = Object.entries(plate.meta.extras ?? {}).flatMap(([key, list]) => (on?.has(key) ? list : []));
+  const lightOn = Boolean(useContext(LightContext));
+  const plateLit = useLit(useNormal(lightOn ? sprite(`normals/bg/${plate.name}.png`) : null));
+  const frontLit = useLit(useNormal(lightOn && plate.front ? sprite(`normals/bg/${plate.name}-front.png`) : null));
   useFrame((state) => {
     if (!mesh.current) return;
     const { width, height } = plate.meta;
@@ -782,7 +794,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
     <>
       <mesh ref={mesh} renderOrder={-1}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={plate.texture} toneMapped={false} />
+        <meshBasicMaterial key={plateLit.onBeforeCompile ? "lit" : "flat"} map={plate.texture} toneMapped={false} {...plateLit} />
       </mesh>
       {!reduced && plate.meta.loops?.map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
       {extras.map(([name, x, y]) => (
@@ -791,7 +803,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
       {plate.front && (
         <mesh ref={front}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={plate.front} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={frontLit.onBeforeCompile ? "lit" : "flat"} map={plate.front} transparent alphaTest={0.5} toneMapped={false} {...frontLit} />
         </mesh>
       )}
     </>
