@@ -874,6 +874,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   // 머무는 반응: 슬픔·졸림은 늘, 민망은 큰 오해일 때 그늘선을 내리고, 슬픔·졸림은 무대를 살짝 어둡게 한다
                   gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
                   dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
+                  reacting: (partnerReacts || fl?.outcome === "reacted") && !endingOn && !beat && !wrapped,
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
               />

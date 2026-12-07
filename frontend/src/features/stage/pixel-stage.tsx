@@ -10,6 +10,7 @@ import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
 import { plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
+import { useReactionLightOn } from "./stage-light";
 import { C, shade, warmTone } from "./palette";
 import { REACTION_SYMBOLS } from "./reactions";
 import { SETS } from "./sets";
@@ -440,6 +441,8 @@ export type StageState = {
   // 머무는 반응: 상대 이마에 그늘선(縦線)을 내린다. dim이면 무대를 살짝 어둡게 한다(슬픔·졸림)
   gloom?: boolean;
   dim?: boolean;
+  // 상대가 지금 반응하는 중인지. reaction은 말을 고르는 순간부터 차 있어서, 반응 조명은 이 값이 켜진 뒤에만 준다
+  reacting?: boolean;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -538,6 +541,8 @@ export function PixelStage({
   const sprites = useSpritesOn();
   // 도트 인물을 켰고 이 세트의 배경 그림이 있으면, 3D 벽·바닥·가구 대신 그 그림을 쓴다
   const plate = usePlate(spec.set, spec.time, sprites);
+  // 반응 조명 실험(?light=0이면 끔). 장면 목록 썸네일처럼 찍기만 하는 무대에는 켜지 않는다
+  const reactionLight = useReactionLightOn() && !onSnapshot;
   // 도트 인물을 켜면 벽·바닥 색도 인물 팔레트 쪽으로 데운다
   const wall = sprites ? warmTone(set.wall[spec.time]) : set.wall[spec.time];
   const symbol = state?.reaction ? REACTION_SYMBOLS[state.reaction] : null;
@@ -746,6 +751,7 @@ export function PixelStage({
             talkKey={lineKey(partnerSpoken)}
             talkLine={partnerSpoken}
             voice="partner"
+            light={reactionLight ? { expression: state?.reacting ? state.reaction : null, gloom: state?.gloom, shot: shot?.mood, reduced } : undefined}
           />
         ) : (
           partnerFigure

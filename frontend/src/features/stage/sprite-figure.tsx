@@ -8,6 +8,7 @@ import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
 import { speechLevel } from "@/features/scene/sfx";
 import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
+import { aimReactionLight, makeLitUniforms, type ReactionLight, useLit, useNormal } from "./stage-light";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
 // 숨쉬기·동작·표정 프레임이 128칸 정사각형으로 한 장에 들어 있고, 설명이 어느 칸이 무엇인지 적는다
@@ -46,6 +47,8 @@ type WearMeta = {
 // 도트 그림 파일은 저장소에 두지 않고(콘텐츠 비공개 원칙) 음성과 같은 CDN의 /sprites 아래에 올린다. 로컬 개발은 public/sprites에서 읽는다.
 // 그림을 다시 올리면 sprite-version.ts의 SPRITE_VERSION을 바꿔 브라우저·CDN 캐시를 비켜 간다
 export const sprite = (path: string) => `${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/${path}?v=${SPRITE_VERSION}`;
+// 인물 컴포넌트 안에서는 시트 상태 이름(sprite)이 이 함수를 가려서 따로 둔다
+const spriteAt = sprite;
 
 // 아직 받는 중인 도트 그림 수. 장면 목록 썸네일은 이 수가 0이 된 뒤에 찍는다(CDN에서 받는 동안 찍으면 3D 대체 그림이 찍혀 기기에 남았다)
 let pending = 0;
@@ -187,6 +190,7 @@ export function SpriteFigure({
   talkKey = 0,
   talkLine,
   voice,
+  light,
 }: {
   id: CastId;
   placement: Placement;
@@ -212,6 +216,8 @@ export function SpriteFigure({
   talkKey?: number;
   talkLine?: string;
   voice?: "me" | "partner";
+  // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
+  light?: ReactionLight;
 }) {
   // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
   const [missing, setMissing] = useState<string[]>([]);
@@ -248,6 +254,15 @@ export function SpriteFigure({
     };
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
+  // 반응 조명: light를 받은 인물(상대)만 시트·소품과 같은 배치의 노멀맵을 받아, 반응하는 동안 감정별 빛을 받는다
+  // 노멀맵은 시트를 다 받은 뒤에 받는다. 첫 화면에 쓰는 그림과 같이 받으면 무대가 늦게 뜬다
+  const lightOn = Boolean(light);
+  const fetchNormals = lightOn && sprite !== null;
+  const litU = useMemo(() => (lightOn ? makeLitUniforms() : null), [lightOn]);
+  const bodyLit = useLit(useNormal(fetchNormals ? spriteAt(`normals/${name}.png`) : null), litU);
+  const propLit = useLit(useNormal(fetchNormals ? spriteAt("normals/props.png") : null), litU);
+  const wearLit = useLit(useNormal(fetchNormals ? spriteAt("normals/wear.png") : null), litU);
+  const lightStart = useRef({ key: "", at: 0 });
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
   const propTex = useRef<THREE.Texture | null>(null);
@@ -392,6 +407,14 @@ export function SpriteFigure({
     const cellLeft = view.x / unit + half.x - meta.cell / 2;
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
+    if (litU) {
+      // 한 반응(무대 반응 번호 + 표정)에 한 번만 시작 시각을 잡는다. 컷신이 열리고 닫혀도 다시 잡지 않아야 번쩍이 한 번만 터진다
+      const key = light?.expression ? `${motionKey}:${light.expression}` : "";
+      if (lightStart.current.key !== key) lightStart.current = { key, at: now };
+      const crown = cellBottom + meta.cell - (meta.anchors?.[index]?.[0] ?? meta.top);
+      const body = { cx: cellLeft + meta.cell / 2, crown, face: crown - 28, feet: cellBottom + meta.cell - (meta.bottom + 1) };
+      if (aimReactionLight(litU, light, now - lightStart.current.at, body, flip)) state.invalidate();
+    }
     mesh.current.position.copy(view.applyMatrix4(state.camera.matrixWorld));
     // 좌석·서는 자리에 맞춰 옮겼으면 말풍선과 그림자도 옮긴 자리를 따라간다
     if (seat || stand !== undefined) x = mesh.current.position.x;
@@ -486,26 +509,26 @@ export function SpriteFigure({
       {sprite && (
         <mesh ref={mesh}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
         </mesh>
       )}
       {worn &&
         Object.entries(worn.textures).map(([id, texture]) => (
           <mesh key={id} ref={(m) => void (wearMeshes.current[id] = m)} visible={false}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+            <meshBasicMaterial key={wearLit.onBeforeCompile ? "lit" : "flat"} map={texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...wearLit} />
           </mesh>
         ))}
       {held && (
         <mesh ref={propMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={held.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={propLit.onBeforeCompile ? "lit" : "flat"} map={held.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...propLit} />
         </mesh>
       )}
       {handTex && (
         <mesh ref={handMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} />
+          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
         </mesh>
       )}
     </group>
@@ -760,6 +783,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
   const front = useRef<THREE.Mesh>(null);
   const at = useRef(new THREE.Vector3());
   const extras = Object.entries(plate.meta.extras ?? {}).flatMap(([key, list]) => (on?.has(key) ? list : []));
+
   useFrame((state) => {
     if (!mesh.current) return;
     const { width, height } = plate.meta;
