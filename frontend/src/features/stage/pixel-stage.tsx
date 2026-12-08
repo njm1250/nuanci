@@ -752,6 +752,7 @@ export function PixelStage({
             talkLine={partnerSpoken}
             voice="partner"
             light={reactionLight ? { expression: state?.reacting ? state.reaction : null, gloom: state?.gloom, shot: shot?.mood, reduced } : undefined}
+            fx={state?.reacting && state.reaction === "dizzy" ? "dizzy" : null}
           />
         ) : (
           partnerFigure

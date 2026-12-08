@@ -8,6 +8,9 @@ import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
 import { speechLevel } from "@/features/scene/sfx";
 import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
+import * as snowFx from "pixelfx/fx/weather/snow";
+import * as stunnedFx from "pixelfx/fx/status/stunned";
+import { type FxPlace, PixelFx } from "./pixel-fx";
 import { aimReactionLight, makeLitUniforms, type ReactionLight, useLit, useNormal } from "./stage-light";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
@@ -191,6 +194,7 @@ export function SpriteFigure({
   talkLine,
   voice,
   light,
+  fx,
 }: {
   id: CastId;
   placement: Placement;
@@ -218,6 +222,8 @@ export function SpriteFigure({
   voice?: "me" | "partner";
   // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
   light?: ReactionLight;
+  // pixelfx 실험: 반응하는 동안 머리 위에 얹는 효과. dizzy면 별과 새가 머리 둘레를 돈다
+  fx?: "dizzy" | null;
 }) {
   // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
   const [missing, setMissing] = useState<string[]>([]);
@@ -254,6 +260,8 @@ export function SpriteFigure({
     };
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
+  // 이 칸에 그린 머리 자리(캔버스 픽셀)와 깊이. 머리 둘레 효과가 따라간다
+  const headAt = useRef<{ cx: number; crown: number; z: number } | null>(null);
   // 반응 조명: light를 받은 인물(상대)만 시트·소품과 같은 배치의 노멀맵을 받아, 반응하는 동안 감정별 빛을 받는다
   // 노멀맵은 시트를 다 받은 뒤에 받는다. 첫 화면에 쓰는 그림과 같이 받으면 무대가 늦게 뜬다
   const lightOn = Boolean(light);
@@ -407,6 +415,10 @@ export function SpriteFigure({
     const cellLeft = view.x / unit + half.x - meta.cell / 2;
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
+    {
+      const crownRow = meta.anchors?.[index]?.[0] ?? meta.top;
+      headAt.current = { cx: Math.round(cellLeft + meta.cell / 2), crown: cellBottom + meta.cell - crownRow, z: viewZ };
+    }
     if (litU) {
       // 한 반응(무대 반응 번호 + 표정)에 한 번만 시작 시각을 잡는다. 컷신이 열리고 닫혀도 다시 잡지 않아야 번쩍이 한 번만 터진다
       const key = light?.expression ? `${motionKey}:${light.expression}` : "";
@@ -498,6 +510,9 @@ export function SpriteFigure({
   });
 
   if (missing.includes(name)) return <>{fallback}</>;
+  // 머리 둘레 효과 칸(80×40)의 자리. 고리 가운데가 정수리보다 7칸 아래(머리 윗부분)에 오고, 뒤쪽 반은 인물 뒤, 앞쪽 반은 인물 앞에 둔다
+  const ringPlace = (dz: number) => (): FxPlace | null =>
+    headAt.current ? { left: headAt.current.cx - RING_W / 2, bottom: headAt.current.crown - 22, z: headAt.current.z + dz } : null;
   return (
     <group>
       {ground && baseY === 0 && !sit && (
@@ -505,6 +520,12 @@ export function SpriteFigure({
           <circleGeometry args={[1, 20]} />
           <meshBasicMaterial color={new THREE.Color(ground).multiplyScalar(0.76)} />
         </mesh>
+      )}
+      {fx === "dizzy" && !reduced && (
+        <>
+          <PixelFx module={stunnedFx} w={RING_W} h={RING_H} options={RING_OPTIONS} layer="back" place={ringPlace(-0.01)} />
+          <PixelFx module={stunnedFx} w={RING_W} h={RING_H} options={RING_OPTIONS} layer="front" place={ringPlace(0.05)} />
+        </>
       )}
       {sprite && (
         <mesh ref={mesh}>
@@ -604,6 +625,8 @@ export type PlateMeta = {
   extras?: Record<string, [string, number, number][]>;
   // 배경 위에서 계속 도는 덧그림(창빛 속 나뭇잎 그림자 등). 같은 크기 칸을 cols x rows 격자로 묶은 그림(bg/extras/<이름>.png)을 fps로 넘긴다
   loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number }[];
+  // 창 유리 사각형들 [x0, y0, x1, y1](끝 칸은 빼고). 크리스마스 장식이 켜진 장면에서 이 안에만 눈이 내린다(pixelfx 실험)
+  windows?: [number, number, number, number][];
 };
 type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
 
@@ -731,6 +754,48 @@ function PlateExtra({ meta, name, x, y }: { meta: PlateMeta; name: string; x: nu
   );
 }
 const EXTRA_Z = -1.2;
+
+// 머리 둘레 별 고리(pixelfx status/stunned). 고리 폭은 머리 폭(actor.w)에 맞춰 넓히고 도트 크기는 그대로 둔다. 외곽선 색은 무대 잉크
+const RING_W = 80;
+const RING_H = 40;
+const RING_OPTIONS = {
+  x: RING_W / 2,
+  y: 28,
+  actor: { w: 40, h: 40, x: -20, y: -6, head: [0, -6] },
+  palette: ["#1b2547", "#8a4a12", "#d88a1c", "#f5c030", "#ffe36e", "#fff6c8", "#ffffff"],
+  birds: ["#1b2547", "#6a7fae", "#b8c8e8", "#f4f8ff"],
+};
+
+// 창밖 눈(pixelfx weather/snow). 창 유리들을 감싸는 칸 하나에 그리고 유리 사각형 밖은 지운다. 씨앗 둘로 두 겹 내려 작은 창에서도 눈이 보이게 한다. 바닥에 쌓이는 눈 더미는 칸 아래로 밀어 보이지 않게 한다. 눈송이 대부분이 뒤 층에 있어 두 층을 다 그리고, 같이 깔리는 옅은 안개는 반투명이라 잘려 나간다
+function WindowSnow({ meta }: { meta: PlateMeta }) {
+  const rects = meta.windows!;
+  const x0 = Math.min(...rects.map((r) => r[0]));
+  const y0 = Math.min(...rects.map((r) => r[1]));
+  const w = Math.max(...rects.map((r) => r[2])) - x0;
+  const h = Math.max(...rects.map((r) => r[3])) - y0;
+  const mask = useMemo(() => rects.map(([a, b, c, d]) => [a - x0, b - y0, c - x0, d - y0] as [number, number, number, number]), [rects, x0, y0]);
+  const depth = useRef(new THREE.Vector3());
+  return (
+    <>
+      {[6, 11].map((seed) => (
+        <PixelFx
+          key={seed}
+          module={snowFx}
+          w={w}
+          h={h}
+          options={{ x: Math.round(w / 2), y: h + 10, seed }}
+          layer="both"
+          mask={mask}
+          shadow={0x8fa3d4}
+          place={(state) => {
+            const { left, bottom } = plateCorner(state, meta);
+            return { left: left + x0, bottom: bottom + meta.height - (y0 + h), z: depth.current.set(0, 0, -1.19).applyMatrix4(state.camera.matrixWorldInverse).z };
+          }}
+        />
+      ))}
+    </>
+  );
+}
 // 도는 덧그림은 배경 바로 앞, 크리스마스 장식 같은 덧그림 뒤에 둔다
 const LOOP_Z = -1.22;
 
@@ -783,6 +848,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
   const front = useRef<THREE.Mesh>(null);
   const at = useRef(new THREE.Vector3());
   const extras = Object.entries(plate.meta.extras ?? {}).flatMap(([key, list]) => (on?.has(key) ? list : []));
+  const snowing = Boolean(plate.meta.windows?.length) && Object.keys(plate.meta.extras ?? {}).some((key) => key.startsWith("xmas") && on?.has(key));
 
   useFrame((state) => {
     if (!mesh.current) return;
@@ -809,6 +875,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
         <meshBasicMaterial map={plate.texture} toneMapped={false} />
       </mesh>
       {!reduced && plate.meta.loops?.map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
+      {!reduced && snowing && <WindowSnow meta={plate.meta} />}
       {extras.map(([name, x, y]) => (
         <PlateExtra key={`${name}-${x}-${y}`} meta={plate.meta} name={name} x={x} y={y} />
       ))}
