@@ -191,6 +191,7 @@ export function SpriteFigure({
   talkLine,
   voice,
   light,
+  fx,
 }: {
   id: CastId;
   placement: Placement;
@@ -218,6 +219,8 @@ export function SpriteFigure({
   voice?: "me" | "partner";
   // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
   light?: ReactionLight;
+  // 반응하는 동안 머리 둘레에 도는 효과. dizzy면 별과 새가 머리 둘레를 돈다(pixelfx status/stunned를 구운 칸 그림)
+  fx?: "dizzy" | null;
 }) {
   // 받지 못한 시트 이름들. 앉은 시트가 없으면 서 있는 도트 그림으로 그리고(3D 인물이 도트 사이에 섞이지 않게), 서 있는 시트도 없을 때만 3D 인물로 그린다
   const [missing, setMissing] = useState<string[]>([]);
@@ -254,6 +257,8 @@ export function SpriteFigure({
     };
   }, [name]);
   const handMesh = useRef<THREE.Mesh>(null);
+  // 이 칸에 그린 머리 자리(캔버스 픽셀)와 깊이. 머리 둘레 효과가 따라간다
+  const headAt = useRef<{ cx: number; crown: number; z: number } | null>(null);
   // 반응 조명: light를 받은 인물(상대)만 시트·소품과 같은 배치의 노멀맵을 받아, 반응하는 동안 감정별 빛을 받는다
   // 노멀맵은 시트를 다 받은 뒤에 받는다. 첫 화면에 쓰는 그림과 같이 받으면 무대가 늦게 뜬다
   const lightOn = Boolean(light);
@@ -407,6 +412,10 @@ export function SpriteFigure({
     const cellLeft = view.x / unit + half.x - meta.cell / 2;
     const cellBottom = view.y / unit + half.y - meta.cell / 2;
     const viewZ = view.z;
+    {
+      const crownRow = meta.anchors?.[index]?.[0] ?? meta.top;
+      headAt.current = { cx: Math.round(cellLeft + meta.cell / 2), crown: cellBottom + meta.cell - crownRow, z: viewZ };
+    }
     if (litU) {
       // 한 반응(무대 반응 번호 + 표정)에 한 번만 시작 시각을 잡는다. 컷신이 열리고 닫혀도 다시 잡지 않아야 번쩍이 한 번만 터진다
       const key = light?.expression ? `${motionKey}:${light.expression}` : "";
@@ -498,6 +507,9 @@ export function SpriteFigure({
   });
 
   if (missing.includes(name)) return <>{fallback}</>;
+  // 머리 둘레 효과 칸(80×40)의 자리. 고리 가운데가 정수리보다 7칸 아래(머리 윗부분)에 오고, 뒤쪽 반은 인물 뒤, 앞쪽 반은 인물 앞에 둔다
+  const ringPlace = (dz: number) => (): FxPlace | null =>
+    headAt.current ? { left: headAt.current.cx - RING_W / 2, bottom: headAt.current.crown - 22, z: headAt.current.z + dz } : null;
   return (
     <group>
       {ground && baseY === 0 && !sit && (
@@ -505,6 +517,12 @@ export function SpriteFigure({
           <circleGeometry args={[1, 20]} />
           <meshBasicMaterial color={new THREE.Color(ground).multiplyScalar(0.76)} />
         </mesh>
+      )}
+      {fx === "dizzy" && !reduced && (
+        <>
+          <BakedFx name="dizzy-ring-back" {...RING} place={ringPlace(-0.01)} />
+          <BakedFx name="dizzy-ring-front" {...RING} place={ringPlace(0.05)} />
+        </>
       )}
       {sprite && (
         <mesh ref={mesh}>
@@ -603,7 +621,9 @@ export type PlateMeta = {
   // 장면의 깃발(flags)이나 장식(decor) id가 켜질 때만 얹는 덧그림. [그림 이름(bg/extras/<이름>.png), 왼쪽 x, 위 y]
   extras?: Record<string, [string, number, number][]>;
   // 배경 위에서 계속 도는 덧그림(창빛 속 나뭇잎 그림자 등). 같은 크기 칸을 cols x rows 격자로 묶은 그림(bg/extras/<이름>.png)을 fps로 넘긴다
-  loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number }[];
+  // when이 있으면 그 깃발·장식 id 중 하나가 켜졌을 때만 돈다(크리스마스 장면의 창밖 눈). over면 다른 도는 덧그림 앞에 둔다
+  loops?: { name: string; x: number; y: number; cols: number; rows: number; frames: number; fps: number; when?: string[]; over?: boolean }[];
+
 };
 type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
 
@@ -731,8 +751,61 @@ function PlateExtra({ meta, name, x, y }: { meta: PlateMeta; name: string; x: nu
   );
 }
 const EXTRA_Z = -1.2;
+
+// 머리 둘레 별 고리. pixelfx status/stunned를 ~/dev/nuanci-art/tools/pixelfx-bake.mjs로 구운 칸 그림(sprites/fx/)이다.
+// 고리 폭은 머리 폭에 맞춰 넓혔고 도트 크기는 그대로, 외곽선은 무대 잉크 색이다. 뒤쪽 반과 앞쪽 반을 따로 구워 인물 뒤·앞에 둔다
+const RING_W = 80;
+const RING = { w: RING_W, h: 40, cols: 10, rows: 3, frames: 30, fps: 15 };
+
+type FxPlace = { left: number; bottom: number; z: number };
+const fxTextures = new Map<string, Promise<THREE.Texture | null>>();
+// 구운 효과 칸 그림 하나를 칸 단위 자리에 두고 시계에 맞춰 칸을 넘긴다. place가 효과 칸의 왼쪽·아래 모서리(캔버스 픽셀)와 깊이를 준다
+function BakedFx({ name, w, h, cols, rows, frames, fps, place }: { name: string; w: number; h: number; cols: number; rows: number; frames: number; fps: number; place: (state: RootState) => FxPlace | null }) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let p = fxTextures.get(name);
+    if (!p) {
+      p = loadTexture(sprite(`fx/${name}.png`)).catch(() => null);
+      fxTextures.set(name, p);
+    }
+    p.then((t) => {
+      if (!alive || !t) return;
+      const own = t.clone();
+      own.repeat.set(1 / cols, 1 / rows);
+      setTexture(own);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [name, cols, rows]);
+  const mesh = useRef<THREE.Mesh>(null);
+  const at = useRef(new THREE.Vector3());
+  useFrame((state) => {
+    if (!mesh.current || !texture) return;
+    const p = place(state);
+    mesh.current.visible = Boolean(p);
+    if (!p) return;
+    const cell = Math.floor(state.clock.elapsedTime * fps) % frames;
+    texture.offset.set((cell % cols) / cols, 1 - (Math.floor(cell / cols) + 1) / rows);
+    const unit = 1 / (state.camera.zoom * state.viewport.dpr);
+    const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
+    const v = at.current.set((p.left + w / 2 - half.x) * unit, (p.bottom + h / 2 - half.y) * unit, p.z);
+    mesh.current.position.copy(v.applyMatrix4(state.camera.matrixWorld));
+    mesh.current.quaternion.copy(state.camera.quaternion);
+    mesh.current.scale.set(w * unit, h * unit, 1);
+  });
+  if (!texture) return null;
+  return (
+    <mesh ref={mesh} visible={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} transparent alphaTest={0.5} toneMapped={false} />
+    </mesh>
+  );
+}
 // 도는 덧그림은 배경 바로 앞, 크리스마스 장식 같은 덧그림 뒤에 둔다
 const LOOP_Z = -1.22;
+const LOOP_OVER_Z = -1.21;
 
 // 도는 덧그림 하나. 격자 그림을 칸 크기로 잘라 보이고 시계에 맞춰 칸을 넘긴다. 칸은 늘 정수 칸 자리에 놓인다
 function PlateLoop({ meta, loop }: { meta: PlateMeta; loop: NonNullable<PlateMeta["loops"]>[number] }) {
@@ -761,7 +834,7 @@ function PlateLoop({ meta, loop }: { meta: PlateMeta; loop: NonNullable<PlateMet
     const unit = 1 / (state.camera.zoom * state.viewport.dpr);
     const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
     const { left, bottom } = plateCorner(state, meta);
-    const depth = at.current.set(0, 0, LOOP_Z).applyMatrix4(state.camera.matrixWorldInverse).z;
+    const depth = at.current.set(0, 0, loop.over ? LOOP_OVER_Z : LOOP_Z).applyMatrix4(state.camera.matrixWorldInverse).z;
     const v = at.current.set((left + loop.x + w / 2 - half.x) * unit, (bottom + meta.height - loop.y - h / 2 - half.y) * unit, depth);
     mesh.current.position.copy(v.applyMatrix4(state.camera.matrixWorld));
     mesh.current.quaternion.copy(state.camera.quaternion);
@@ -771,7 +844,7 @@ function PlateLoop({ meta, loop }: { meta: PlateMeta; loop: NonNullable<PlateMet
   return (
     <mesh ref={mesh}>
       <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
+      <meshBasicMaterial map={texture} transparent alphaTest={0.5} toneMapped={false} />
     </mesh>
   );
 }
@@ -808,7 +881,7 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={plate.texture} toneMapped={false} />
       </mesh>
-      {!reduced && plate.meta.loops?.map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
+      {!reduced && plate.meta.loops?.filter((loop) => !loop.when || loop.when.some((key) => on?.has(key))).map((loop) => <PlateLoop key={loop.name} meta={plate.meta} loop={loop} />)}
       {extras.map(([name, x, y]) => (
         <PlateExtra key={`${name}-${x}-${y}`} meta={plate.meta} name={name} x={x} y={y} />
       ))}
