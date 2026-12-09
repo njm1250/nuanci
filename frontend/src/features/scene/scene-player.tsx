@@ -1128,41 +1128,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   </>
                 ) : (
                   <>
-                    {/* 모바일에서는 결과 카드가 화면을 채워 다른 보기가 아래로 밀리므로, 첫 반응 뒤 엄지로 반응을 바꿔 보는 칩 바를 둔다 */}
-                    {/* 칩 줄 자리는 고르는 순간부터 잡아 두고(반응 전엔 보이지 않음), 반응이 뜰 때 그 자리에 나타난다. 반응 순간 카드가 밀려 내려가면 읽던 곳을 놓쳤다 */}
-                    {!STAGE_REPLAY && choice && (
-                      // 모바일은 결과가 뜨면 Mochi의 '다른 말도 해 볼래? 1/4' 대신 이 줄 하나가 비교를 맡는다(칩이 이미 다음 탭을 권하고, 1/4은 맞힌 개수처럼 읽혔다)
-                      // 번호와 물음표만 있는 네모 칸은 무엇을 누르는지 몰랐다. 보기 문장 그대로 칩으로 두고, 들어 본 말에는 판정 색 칸을 붙인다.
-                      // 문장이 길면 칩 안에서 줄이고, 칩 줄은 옆으로 넘긴다
-                      <div role="group" aria-label="다른 보기 반응 바로 보기" aria-hidden={!settled || undefined} className={`mt-3 md:hidden ${settled ? "animate-fade" : "invisible"}`}>
-                        <p className="text-meta text-fg-subtle">{unresolved ? "다른 말로 다시 해 보기" : "다른 말은 어떻게 들릴까"}</p>
-                        <div className="-mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-                          {shown.map((c, i) => {
-                            const active = c.id === choice.id;
-                            const seen = heardIds.includes(c.id);
-                            return (
-                              <button
-                                key={`chip-${c.id}`}
-                                type="button"
-                                onClick={() => play(c)}
-                                aria-label={`${i + 1}번 보기: ${c.line}${seen ? `, ${heardAs(c)}` : ""}`}
-                                aria-current={active ? "true" : undefined}
-                                className={`flex min-h-11 max-w-[13rem] shrink-0 items-center border-2 border-ink px-3 py-1 text-left transition-colors duration-fast ${active ? "bg-ink text-white" : "bg-card-raised text-ink"}`}
-                              >
-                                {/* 판정 색 칸만으로는 처음 보는 사람이 뜻을 몰랐다. 들어 본 말은 어떻게 들렸는지를 글로, 안 해 본 말은 안 해 봤다고 적는다 */}
-                                <span className="min-w-0">
-                                  <span className="block truncate font-line text-ui leading-tight">{c.line}</span>
-                                  <span className={`block truncate text-meta leading-tight ${active ? "text-white/75" : "text-ink-subtle"}`}>{seen ? heardAs(c) : "아직 안 해 봄"}</span>
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    <ul className="mt-2 space-y-2.5">
+                    <ul className="mt-3 space-y-2.5">
                     {freeFirst && freeSlot}
-                    {shown.map((c, i) => (
+                    {/* 고른 뒤에는 방금 고른 말의 결과 카드를 맨 위에 두고, 나머지 보기는 그 아래에 원래 번호 그대로 둔다. 결과가 위 보기들 아래로 밀려 화면 밖에서 잘렸다 */}
+                    {(choice ? [...shown.filter((x) => x.id === choice.id), ...shown.filter((x) => x.id !== choice.id)] : shown).map((c) => {
+                      const i = shown.indexOf(c);
+                      return (
                       <li
                         key={c.id}
                         data-choice-id={c.id}
@@ -1190,9 +1161,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           </BlockButton>
                         ) : c.id === choice.id ? (
                           <Panel className="blk-strong">
-                            <div className="relative overflow-hidden px-3.5 pb-1 pt-3.5" aria-current="true">
+                            <div className="relative overflow-hidden px-4 pb-1 pt-4" aria-current="true">
                               {/* 판정 색은 도장이 찍히는 순간 같이 깔린다. 색이 내용보다 먼저 오면 빈 덩어리처럼 보인다 */}
-                              {cardRevealed && <span key={`base-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-fade opacity-15 ${VERDICTS[c.verdict].color}`} />}
+                              {/* 판정 색은 찍히는 순간 한 번 번쩍이고 남지 않는다. 오답 빨강이 옅게 깔리면 누르는 핑크처럼 보였다 */}
                               {cardRevealed && !reduced && (
                                 <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                               )}
@@ -1202,7 +1173,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     한 줄에 섞으면 좁은 폰에서 "왜 그런지 더 보기"가 두 줄로 꺾인다 */}
                                 {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                 {cardRevealed && (
-                                <span className="mt-3.5 block animate-fade border-t border-line pl-9">
+                                <span className="mt-3 block animate-fade border-t border-line">
                                   {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
                                   {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
                                   <Expand as="span" open={cardRevealed && detailOpen}>
@@ -1226,7 +1197,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       disabled={!cardRevealed}
                                       onClick={() => setDetailOpen((v) => !v)}
                                       aria-expanded={detailOpen}
-                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink"
+                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink hover:underline hover:underline-offset-4"
                                     >
                                       {detailOpen ? "접기" : "왜 그런지 더 보기"}
                                       <Caret open={detailOpen} />
@@ -1239,7 +1210,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       <button
                                         type="button"
                                         onClick={() => share("card")}
-                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
                                       </button>
@@ -1256,7 +1227,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           </BlockButton>
                         )}
                       </li>
-                    ))}
+                      );
+                    })}
                     {!freeFirst && freeSlot}
                   </ul>
                   </>

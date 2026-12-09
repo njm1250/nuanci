@@ -140,6 +140,7 @@ export function ResultBody({
   reduced = false,
   retry = false,
   whyDelay = 0,
+  intent,
 }: {
   // 아직 통하는 말을 못 찾았을 때 나머지 보기의 안내를 '이렇게 말해 보기'로 바꾼다
   retry?: boolean;
@@ -168,6 +169,51 @@ export function ResultBody({
   // 반응은 무대가 먼저 보여 줬으니 도장은 카드가 채워지는 순간 찍고, 해설만 조금 뒤에 온다
   // 카드는 결과만 맡는다(대화극은 무대가 맡는다): 고른 영어 → 하려던 말과 들린 느낌 도장 → 판정 한 줄. 해설·겉말 영어·고른 비율은 '왜 그런지 더 보기'에
   const heardAt = 0;
+  // 속마음 "화이팅! 하고 힘을 실어 주고 싶다"에서 따옴말만
+  const said = intent?.split(" 하고 ")[0]?.trim();
+  // 지금 고른 카드: 번호·영어·판정 한 줄을 머리로 두고, 그 아래 상자와 해설은 카드 폭을 다 쓴다. 번호 칸만큼 들여 쓰면 왼쪽이 비고 좁은 폰에서 줄이 꺾였다
+  if (active)
+    return (
+      <span className="block">
+        <span className="flex items-center gap-3">
+          <Num n={n} dark />
+          <span className="min-w-0 flex-1">
+            <span className="block font-line text-say leading-snug">{choice.line}</span>
+            {showMeaning && choice.meaning && <span className="mt-0.5 block text-ui text-ink-subtle">{choice.meaning}</span>}
+          </span>
+          {showTrap && <TrapChip choice={choice} />}
+          {!waiting && (
+            <span key={`note-${verdictKey}`} className="shrink-0 animate-fade">
+              <VerdictNote choice={choice} />
+            </span>
+          )}
+        </span>
+        {waiting && (
+          <span className="mt-3 flex items-center gap-2 text-ui text-ink-subtle">
+            <span className="shrink-0">{`${partnerName || "상대"} 듣는 중`}</span>
+            <WaitDots reduced={reduced} />
+          </span>
+        )}
+        {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
+        {!waiting && (
+          <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade">
+            {said ? (
+              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 bg-surface px-3 py-3">
+                <span className="text-meta text-ink-subtle">하려던 말</span>
+                <span className="text-ui font-semibold text-ink">{said}</span>
+                <span className="text-meta text-ink-subtle">들린 뜻</span>
+                <span>
+                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+                </span>
+              </span>
+            ) : (
+              <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+            )}
+            {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
+          </span>
+        )}
+      </span>
+    );
   return (
     <span className="flex items-start gap-3">
       <Num n={n} dark={active} />
@@ -202,12 +248,25 @@ export function ResultBody({
         )}
         {/* 지금 고른 말의 주인공: 이 영어가 어떻게 들렸나(도장) → 왜 그렇게 들리나(영어권의 문화·언어적 이유). 판정은 도장 옆에 작게.
             한국어 '하려던 말'은 고르기 전에 이미 보였으니 여기서 다시 주인공으로 세우지 않는다(한국어 문장이 그렇게 들린 것처럼 읽혔다) */}
+        {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
         {active && !waiting && (
           <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade" style={{ animationDelay: `${heardAt}ms` }}>
-            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-              <VerdictNote choice={choice} />
-            </span>
+            {said ? (
+              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 bg-card px-3 py-3">
+                <span className="text-meta text-ink-subtle">하려던 말</span>
+                <span className="text-ui text-ink">{said}</span>
+                <span className="text-meta text-ink-subtle">들린 뜻</span>
+                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+                  <VerdictNote choice={choice} />
+                </span>
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+                <VerdictNote choice={choice} />
+              </span>
+            )}
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
           </span>
         )}
@@ -231,7 +290,7 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
   }, [delay]);
   const shown = ready || delay <= 0;
   return (
-    <span className="relative mt-2.5 block text-ui leading-[1.6] text-ink-muted">
+    <span className="relative mt-3 block text-ui leading-[1.6] text-ink-muted">
       <span className={shown ? (delay > 0 ? "block animate-fade" : "block") : "invisible block"} aria-hidden={!shown || undefined}>
         <BoldQuoted text={text} />
       </span>
