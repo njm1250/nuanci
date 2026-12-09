@@ -1163,7 +1163,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           <Panel className="blk-strong">
                             <div className="relative overflow-hidden px-4 pb-1 pt-4" aria-current="true">
                               {/* 판정 색은 도장이 찍히는 순간 같이 깔린다. 색이 내용보다 먼저 오면 빈 덩어리처럼 보인다 */}
-                              {cardRevealed && <span key={`base-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-fade opacity-15 ${VERDICTS[c.verdict].color}`} />}
+                              {/* 판정 색은 찍히는 순간 한 번 번쩍이고 남지 않는다. 오답 빨강이 옅게 깔리면 누르는 핑크처럼 보였다 */}
                               {cardRevealed && !reduced && (
                                 <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                               )}
@@ -1173,7 +1173,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     한 줄에 섞으면 좁은 폰에서 "왜 그런지 더 보기"가 두 줄로 꺾인다 */}
                                 {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                 {cardRevealed && (
-                                <span className="mt-3 ml-9 block animate-fade border-t border-line">
+                                <span className="mt-3 block animate-fade border-t border-line">
                                   {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
                                   {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
                                   <Expand as="span" open={cardRevealed && detailOpen}>
@@ -1197,7 +1197,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       disabled={!cardRevealed}
                                       onClick={() => setDetailOpen((v) => !v)}
                                       aria-expanded={detailOpen}
-                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink hover:decoration-ink"
+                                      className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink hover:underline hover:underline-offset-4"
                                     >
                                       {detailOpen ? "접기" : "왜 그런지 더 보기"}
                                       <Caret open={detailOpen} />
@@ -1210,7 +1210,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       <button
                                         type="button"
                                         onClick={() => share("card")}
-                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink"
+                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
                                       </button>

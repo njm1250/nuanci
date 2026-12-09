@@ -171,6 +171,49 @@ export function ResultBody({
   const heardAt = 0;
   // 속마음 "화이팅! 하고 힘을 실어 주고 싶다"에서 따옴말만
   const said = intent?.split(" 하고 ")[0]?.trim();
+  // 지금 고른 카드: 번호·영어·판정 한 줄을 머리로 두고, 그 아래 상자와 해설은 카드 폭을 다 쓴다. 번호 칸만큼 들여 쓰면 왼쪽이 비고 좁은 폰에서 줄이 꺾였다
+  if (active)
+    return (
+      <span className="block">
+        <span className="flex items-center gap-3">
+          <Num n={n} dark />
+          <span className="min-w-0 flex-1">
+            <span className="block font-line text-say leading-snug">{choice.line}</span>
+            {showMeaning && choice.meaning && <span className="mt-0.5 block text-ui text-ink-subtle">{choice.meaning}</span>}
+          </span>
+          {showTrap && <TrapChip choice={choice} />}
+          {!waiting && (
+            <span key={`note-${verdictKey}`} className="shrink-0 animate-fade">
+              <VerdictNote choice={choice} />
+            </span>
+          )}
+        </span>
+        {waiting && (
+          <span className="mt-3 flex items-center gap-2 text-ui text-ink-subtle">
+            <span className="shrink-0">{`${partnerName || "상대"} 듣는 중`}</span>
+            <WaitDots reduced={reduced} />
+          </span>
+        )}
+        {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
+        {!waiting && (
+          <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade">
+            {said ? (
+              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 bg-surface px-3 py-3">
+                <span className="text-meta text-ink-subtle">하려던 말</span>
+                <span className="text-ui font-semibold text-ink">{said}</span>
+                <span className="text-meta text-ink-subtle">들린 뜻</span>
+                <span>
+                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+                </span>
+              </span>
+            ) : (
+              <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+            )}
+            {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
+          </span>
+        )}
+      </span>
+    );
   return (
     <span className="flex items-start gap-3">
       <Num n={n} dark={active} />
