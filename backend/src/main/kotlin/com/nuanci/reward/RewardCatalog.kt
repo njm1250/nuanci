@@ -30,31 +30,30 @@ object RewardCatalog {
 
 	private fun room(id: String, name: String, rule: Rule) = RewardDef(id, name, "room", rule)
 
+	// 쓰는 아이템은 도트 주인공용으로 다시 그린 것이다(12/09). 옛 아이템(cap 등)은 V42에서 같은 자리의 새 아이템으로 옮겼다. 80·100장면 자리는 다음 아이템으로 채운다
 	// 받는 간격이 너무 촘촘하면 보상이 흔해져서, 장면 수 보상은 5~10장면마다, 장면 기념품은 기억에 남는 장면 몇 개에만 둔다.
 	// 나머지 방 물건은 깜짝 상자에서 나온다
 	val ITEMS = listOf(
-		wear("cap", "모자", "head", Rule.Milestone(1), "red", "blue", "yellow"),
+		wear("ribbon", "핑크 리본", "head", Rule.Milestone(1)),
 		room("rug", "러그", Rule.Milestone(3)),
 		room("plant", "화분", Rule.Milestone(5)),
 		room("lamp", "스탠드", Rule.Milestone(7)),
-		wear("glasses", "동그란 안경", "face", Rule.Milestone(10), "yellow", "red", "black"),
-		wear("headphones", "헤드폰", "head", Rule.Milestone(15), "blue", "red", "yellow"),
+		wear("heart-glasses", "하트 안경", "face", Rule.Milestone(10)),
+		wear("earmuffs", "털 귀마개", "head", Rule.Milestone(15)),
 		room("clock", "벽시계", Rule.Milestone(18)),
 		room("poster", "포스터", Rule.Milestone(20)),
 		room("guitar", "기타", Rule.Milestone(25)),
-		wear("scarf", "목도리", "neck", Rule.Milestone(30), "red", "green", "yellow"),
+		wear("chick-nest", "병아리 둥지", "head", Rule.Milestone(30)),
 		room("beanbag", "빈백", Rule.Milestone(35)),
-		wear("cat-ears", "고양이 귀", "head", Rule.Milestone(40), "black", "pink", "yellow"),
+		wear("bear-beanie", "곰돌이 비니", "head", Rule.Milestone(40)),
 		room("lights", "꼬마전구", Rule.Milestone(45)),
-		wear("crown", "왕관", "head", Rule.Milestone(50)),
-		wear("sunglasses", "선글라스", "face", Rule.Milestone(60)),
-		wear("bowtie", "나비넥타이", "neck", Rule.Milestone(70), "red", "yellow", "pink"),
-		wear("beanie", "비니", "head", Rule.Milestone(80), "blue", "pink", "green"),
-		wear("flower", "꽃 핀", "head", Rule.Milestone(100), "pink", "yellow", "red"),
+		wear("reindeer", "루돌프 머리띠", "head", Rule.Milestone(50)),
+		wear("sheep-towel", "양머리 수건", "head", Rule.Milestone(60)),
+		wear("pearl-pins", "진주 핀", "head", Rule.Milestone(70)),
 		room("pudding", "푸딩", Rule.Scene("pudding")),
 		room("fishbowl", "어항", Rule.Scene("elevator-stuck")),
 		room("dumbbell", "아령", Rule.Scene("gym-day-one")),
-		wear("badge", "사원증", "neck", Rule.Bundle("회사", listOf("file-request", "did-you-eat", "pop-quiz-panic", "ten-minutes-before-meeting", "boss-treats-dinner"))),
+		wear("cup-noodle", "컵라면 모자", "head", Rule.Bundle("회사", listOf("file-request", "did-you-eat", "pop-quiz-panic", "ten-minutes-before-meeting", "boss-treats-dinner"))),
 		room("mirrorball", "미러볼", Rule.Bundle("노래방", listOf("karaoke-breakup", "friday-karaoke"))),
 		room("frame", "사진 액자", Rule.Share),
 		room("trophy", "트로피", Rule.Box),

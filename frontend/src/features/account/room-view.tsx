@@ -6,22 +6,20 @@ import { place, putOn, takeOff, useHeroLook } from "@/features/rewards/hero-look
 import { RewardCard } from "@/features/rewards/reward-reveal";
 import { RewardIcon } from "@/features/rewards/reward-icon";
 import {
-  COLOR_HEX,
-  COLOR_LABELS,
   isUnopened,
   isUsable,
   lockHint,
   markAllRewardsSeen,
   ownedReason,
-  setRewardColor,
   useRewards,
   type RewardItem,
 } from "@/features/rewards/rewards";
-import { EntryLink, Panel } from "@/features/scene/block-ui";
+import { Panel } from "@/features/scene/block-ui";
 import { useCleared } from "@/features/scene/progress";
 import { sfx } from "@/features/scene/sfx";
 import { useReducedMotion } from "@/features/scene/use-scene-flow";
 import { Stage } from "@/features/stage/stage";
+import { HAIR_COLORS } from "@/features/stage/hair";
 import type { Motion } from "@/features/scene/types";
 import type { AccessoryId, Hero, StageSpec } from "@/features/stage/types";
 import { SceneThumb, ThumbStudio } from "@/features/landing/scene-thumb";
@@ -32,6 +30,8 @@ const noop = () => () => {};
 // 모습 고르기는 그림으로 하고, 이 이름은 화면 낭독기에만 읽힌다
 const HERO_STAGE: StageSpec = { set: "room", time: "day", partner: "mochi", flags: ["bare"] };
 const HERO_LABELS: Record<Hero, string> = { boy: "남자", girl: "여자" };
+// 머리색 '기본' 칸에 보여 줄 그림 속 기본 머리색(가운데 단계)
+const NATURAL_HAIR: Record<Hero, string> = { girl: "#4a2e27", boy: "#26304f" };
 
 const TABS = [
   { id: "wear", label: "옷장" },
@@ -151,13 +151,12 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
     setAvatar(place(avatar, look.placed, r.id, on), member);
   };
 
-  // 안 쓰던 아이템은 누르면 바로 쓰고, 쓰고 있는 아이템은 처음 누르면 골라서 색을 바꿀 수 있게 하고 한 번 더 누르면 벗는다
+  // 누르면 바로 입고(두고), 한 번 더 누르면 벗는다(치운다). 따로 뜨는 버튼 없이 칸 자체가 스위치다
   const press = (r: RewardItem) => {
-    setSelectedId(r.id);
+    setSelectedId(null);
     setPreviewId(null);
     if (!isUsable(r)) return;
-    if (!isOn(r)) setOn(r, true);
-    else if (selectedId === r.id) setOn(r, false);
+    setOn(r, !isOn(r));
   };
 
   // 못 얻은 아이템은 얻은 칸과 따로, 가까운 목표부터 세 개만 진열한다. 늘어나도 화면이 길어지지 않고 다음 목표가 먼저 보인다
@@ -217,7 +216,7 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
         <Panel>
           <div className="relative aspect-[4/3] max-h-[32dvh] w-full overflow-hidden lg:max-h-none">
             <Stage
-              spec={{ set: "room", time: "day", partner: "mochi", hero: look.hero, wear: stageWear, flags: [`books-${cleared.length}`, ...stagePlaced] }}
+              spec={{ set: "room", time: "day", partner: "mochi", hero: look.hero, hairColor: look.hairColor, wear: stageWear, flags: [`books-${cleared.length}`, ...stagePlaced] }}
               state={{
                 meMotion: mePoke?.motion ?? (previewItem ? "bounce" : undefined),
                 meKey: mePoke ? poke!.n + 1 : previewItem ? 1000 + previewTick : 0,
@@ -310,13 +309,35 @@ export function RoomView({ memories }: { memories: Record<string, SceneMemory> }
                   );
                 })}
               </div>
+              <span id="hair-label" className="mt-4 block font-label text-ui text-fg-muted">
+                머리색
+              </span>
+              {/* 색 칸만 늘어놓는다. 고른 색은 굵은 테두리와 체크로 보이고, 화면 낭독기에는 색 이름으로 읽힌다 */}
+              <div role="radiogroup" aria-labelledby="hair-label" className="mt-2 grid grid-cols-7 gap-2">
+                {[{ id: null, name: "기본", swatch: NATURAL_HAIR[avatar.hero] }, ...HAIR_COLORS.map((c) => ({ id: c.id, name: c.name, swatch: c.ramp[1] }))].map((c) => {
+                  const on = (avatar.hairColor ?? null) === c.id;
+                  return (
+                    <button
+                      key={c.id ?? "natural"}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={c.name}
+                      onClick={() => (sfx.tap(), setAvatar({ ...avatar, hairColor: c.id }, member))}
+                      className={`relative aspect-square min-h-11 border-2 transition-colors duration-fast ${on ? "border-fg" : "border-line hover:border-fg"}`}
+                    >
+                      <span aria-hidden className="absolute inset-1" style={{ backgroundColor: c.swatch }} />
+                      {on && <span aria-hidden className="absolute right-0.5 top-0.5 grid size-4 place-items-center bg-fg font-label text-meta leading-none text-page">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
               <ThumbStudio />
             </div>
           )}
 
           {tab !== "log" && (
             <>
-              {selected && <Detail item={selected} on={isOn(selected)} setOn={(on) => setOn(selected, on)} title={titleOf(selected)} memory={memoryOf(selected)} />}
               <ul className="grid grid-cols-5 gap-2">
                 {items.filter((i) => i.kind === tab && (isUsable(i) || isUnopened(i))).map((r) => (
                   <li key={r.id}>
@@ -499,73 +520,5 @@ function LockedTile({
     >
       {body}
     </button>
-  );
-}
-
-// 고른 아이템의 이름과 얻은 까닭(못 얻었으면 조건), 쓰기·두기 토글과 색, 그리고 얻은 장면에서 배운 말. 아이템을 고를 때만 나온다
-function Detail({
-  item,
-  on,
-  setOn,
-  title,
-  memory,
-}: {
-  item: RewardItem;
-  on: boolean;
-  setOn: (on: boolean) => void;
-  title?: string;
-  memory: SceneMemory | null;
-}) {
-  const usable = isUsable(item);
-  return (
-    <div className="blk mb-3 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-3 py-2">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-label text-ui text-fg">{usable ? item.name : "???"}</p>
-        <p className="truncate text-meta text-fg-subtle">
-          {usable ? ownedReason(item.owned!, title) : item.lock ? lockHint(item.lock) : "깜짝 상자"}
-        </p>
-      </div>
-      {usable && item.colors.length > 0 && (
-        <div role="radiogroup" aria-label={`${item.name} 색`} className="flex">
-          {item.colors.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={item.owned!.color === c}
-              aria-label={COLOR_LABELS[c]}
-              onClick={() => setRewardColor(item.id, c)}
-              className={`grid size-11 place-items-center border-[3px] ${item.owned!.color === c ? "border-fg" : "border-transparent"}`}
-            >
-              <span className="grid size-6 place-items-center text-fg" style={{ background: COLOR_HEX[c] }}>
-                {item.owned!.color === c && <Check size={10} />}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-      {usable && (
-        <button
-          type="button"
-          onClick={() => setOn(!on)}
-          aria-pressed={on}
-          className={`blk flex min-h-11 items-center gap-1.5 px-3 font-label text-ui ${on ? "bg-fg text-page" : "bg-surface-strong text-fg"}`}
-        >
-          {item.kind === "wear" ? "입기" : "두기"}
-          {on && <Check size={12} />}
-        </button>
-      )}
-      {usable && memory && (
-        <div className="flex basis-full items-center gap-3 border-t-2 border-page pt-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-meta text-fg-subtle">「{memory.title}」에서 배운 말</p>
-            <p className="truncate text-note font-semibold text-fg">{memory.right}</p>
-          </div>
-          <EntryLink href={`/scenes/${memory.number}`} entry="home" className="flex min-h-11 shrink-0 items-center gap-1.5 px-1 font-label text-ui text-fg-muted underline underline-offset-4">
-            다시 하기
-          </EntryLink>
-        </div>
-      )}
-    </div>
   );
 }

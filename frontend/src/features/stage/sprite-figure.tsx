@@ -8,6 +8,7 @@ import type { CastId, Placement, PropId, Worn } from "./types";
 import { SPRITE_VERSION } from "./sprite-version";
 import { speechLevel } from "@/features/scene/sfx";
 import { mouthAt, mouthBeats, mouthFromLevel, newMouthMeter } from "./mouth";
+import { hairColor as findHairColor } from "./hair";
 import { aimReactionLight, makeLitUniforms, type ReactionLight, useLit, useNormal } from "./stage-light";
 
 // 손으로 그린 도트 캐릭터 시트(public/sprites/<id>.png)와 그 설명(<id>.json).
@@ -33,6 +34,8 @@ type SpriteMeta = {
   anchors?: ([number, number] | null)[];
   // 앉은 자세 시트의 엉덩이 점 [x, 허벅지 아랫면 줄]. 배경 그림의 좌석 점에 겹쳐 앉힌다
   hip?: [number, number];
+  // 주인공 시트의 머리 밝기 범위(어두운 5%, 밝은 95% 지점, sRGB 0~1). 머리색을 바꿀 때 이 범위를 고른 색 단계에 맞춘다
+  hair?: { lo: number; hi: number };
 };
 
 // 꾸미기 아이템 그림(public/sprites/wear.png)과 머리 기준점에서의 자리.
@@ -192,6 +195,7 @@ export function SpriteFigure({
   voice,
   light,
   fx,
+  hairColor,
 }: {
   id: CastId;
   placement: Placement;
@@ -219,6 +223,8 @@ export function SpriteFigure({
   voice?: "me" | "partner";
   // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
   light?: ReactionLight;
+  // 주인공 머리색 id. 주면 시트의 머리 칸(<이름>-hair.png)만 그 색 단계로 다시 칠한다
+  hairColor?: string | null;
   // 반응하는 동안 머리 둘레에 도는 효과. dizzy면 별과 새가 머리 둘레를 돈다(pixelfx status/stunned를 구운 칸 그림)
   fx?: "dizzy" | null;
 }) {
@@ -268,6 +274,9 @@ export function SpriteFigure({
   const propLit = useLit(useNormal(fetchNormals ? spriteAt("normals/props.png") : null), litU);
   const wearLit = useLit(useNormal(fetchNormals ? spriteAt("normals/wear.png") : null), litU);
   const lightStart = useRef({ key: "", at: 0 });
+  const hairLit = useHairColor(useNormal(hairColor && sprite !== null ? spriteAt(`${name}-hair.png`) : null), sprite?.meta.hair, hairColor);
+  // 반응 조명을 받는 인물(상대)과 머리색을 바꾸는 인물(주인공)은 겹치지 않는다. 조명이 있으면 조명을 쓴다
+  const bodyMat = bodyLit.onBeforeCompile ? bodyLit : hairLit;
 
   const [held, setHeld] = useState<{ meta: PropsMeta; texture: THREE.Texture } | null>(null);
   const propTex = useRef<THREE.Texture | null>(null);
@@ -287,9 +296,11 @@ export function SpriteFigure({
     };
   }, []);
   const propMesh = useRef<THREE.Mesh>(null);
-  const [worn, setWorn] = useState<{ meta: WearMeta; textures: Record<string, THREE.Texture> } | null>(null);
+  const [wornState, setWorn] = useState<{ key: string; meta: WearMeta; textures: Record<string, THREE.Texture> } | null>(null);
   // 아이템 id와 고른 색을 함께 키로 쓴다. 색을 바꾸면 그 색으로 칠한 그림으로 다시 자른다
   const wearIds = (wear ?? []).map((w) => `${w.id}:${w.color?.toLowerCase() ?? ""}`).join(",");
+  // 지금 쓰는 목록으로 자른 그림만 그린다. 다 벗으면(목록이 비면) 새로 자르지 않아서, 예전 그림이 남아 벗은 아이템이 계속 보였다
+  const worn = wornState?.key === wearIds ? wornState : null;
   useEffect(() => {
     let alive = true;
     const made: THREE.Texture[] = [];
@@ -309,7 +320,7 @@ export function SpriteFigure({
         textures[id] = t;
         made.push(t);
       }
-      setWorn({ meta: s.meta, textures });
+      setWorn({ key: wearIds, meta: s.meta, textures });
     });
     return () => {
       alive = false;
@@ -527,7 +538,7 @@ export function SpriteFigure({
       {sprite && (
         <mesh ref={mesh}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
+          <meshBasicMaterial key={bodyMat.onBeforeCompile ? `lit-${hairColor ?? ""}` : "flat"} map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyMat} />
         </mesh>
       )}
       {worn &&
@@ -546,7 +557,7 @@ export function SpriteFigure({
       {handTex && (
         <mesh ref={handMesh} visible={false}>
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial key={bodyLit.onBeforeCompile ? "lit" : "flat"} map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyLit} />
+          <meshBasicMaterial key={bodyMat.onBeforeCompile ? `lit-${hairColor ?? ""}` : "flat"} map={handTex} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyMat} />
         </mesh>
       )}
     </group>
@@ -893,4 +904,45 @@ export function SpritePlate({ plate, on, reduced }: { plate: Plate; on?: Set<str
       )}
     </>
   );
+}
+
+const toRgb = (hex: string) => new THREE.Vector3(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+// 주인공 머리색: 머리 칸만 원래 밝기(sRGB)를 시트의 머리 밝기 범위에 맞춰 0~1로 펴고, 고른 색의 어두운·가운데·밝은 세 색 사이에 옮겨 칠한다.
+// 칸마다 원래 밝기 단계가 그대로라 도트 명암이 남는다. 배경 tint(재질 색)는 다시 곱한다
+function useHairColor(mask: THREE.Texture | null, range: SpriteMeta["hair"], id: string | null | undefined) {
+  const lo = range?.lo;
+  const hi = range?.hi;
+  return useMemo(() => {
+    const color = findHairColor(id);
+    if (!mask || !color || lo === undefined || hi === undefined) return {};
+    const uniforms = {
+      uHairMask: { value: mask },
+      uHairDark: { value: toRgb(color.ramp[0]) },
+      uHairMid: { value: toRgb(color.ramp[1]) },
+      uHairLight: { value: toRgb(color.ramp[2]) },
+      uHairLo: { value: lo },
+      uHairHi: { value: hi },
+    };
+    return {
+      customProgramCacheKey: () => "nuanci-hair",
+      onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "void main() {",
+            "uniform sampler2D uHairMask;\nuniform vec3 uHairDark;\nuniform vec3 uHairMid;\nuniform vec3 uHairLight;\nuniform float uHairLo;\nuniform float uHairHi;\nvoid main() {",
+          )
+          .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+            if (texture2D(uHairMask, vMapUv).r > 0.5) {
+              vec3 src = pow(max(texture2D(map, vMapUv).rgb, 0.0), vec3(1.0 / 2.2));
+              float t = clamp((dot(src, vec3(0.299, 0.587, 0.114)) - uHairLo) / max(uHairHi - uHairLo, 0.01), 0.0, 1.0);
+              vec3 c = t < 0.5 ? mix(uHairDark, uHairMid, t * 2.0) : mix(uHairMid, uHairLight, t * 2.0 - 1.0);
+              diffuseColor.rgb = pow(c, vec3(2.2)) * diffuse;
+            }`,
+          );
+      },
+    };
+  }, [mask, id, lo, hi]);
 }

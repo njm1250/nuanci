@@ -95,8 +95,8 @@ class ProgressionSettingsApiTest {
 			defaults.copy(boxes = listOf(3, 3)),
 			defaults.copy(boxes = listOf(0)),
 			defaults.copy(boxes = (1..(ProgressionSettingsStore.BOX_POOL_SIZE + 1)).toList()),
-			defaults.copy(milestones = defaults.milestones - "cap"),
-			defaults.copy(milestones = defaults.milestones + ("cap" to -1)),
+			defaults.copy(milestones = defaults.milestones - "ribbon"),
+			defaults.copy(milestones = defaults.milestones + ("ribbon" to -1)),
 		)
 		invalid.forEach { rules -> save(rules).andExpect { status { isBadRequest() }; jsonPath("$.message") { isNotEmpty() } } }
 		assertEquals(0, ProgressionSettingsStore(jdbc, mapper).current().version)
@@ -104,10 +104,10 @@ class ProgressionSettingsApiTest {
 
 	@Test fun `새 기준으로 지급과 다음 목표를 계산하고 기존 보상과 획득 기준은 유지한다`() {
 		val visitor = UUID.randomUUID()
-		val milestones = defaults.milestones.mapValues { 50 } + mapOf("cap" to 4, "plant" to 2)
+		val milestones = defaults.milestones.mapValues { 50 } + mapOf("ribbon" to 4, "plant" to 2)
 		save(defaults.copy(milestones = milestones, boxes = listOf(3, 7))).andExpect { status { isOk() } }
 		val one = clear(visitor, "my-treat")
-		assertTrue(one.item("cap")["owned"].isNull)
+		assertTrue(one.item("ribbon")["owned"].isNull)
 		assertEquals("화분", one["next"]["name"].asString())
 		assertEquals(1, one["next"]["remaining"].asInt())
 		val two = clear(visitor, "file-request")
@@ -116,19 +116,19 @@ class ProgressionSettingsApiTest {
 		clear(visitor, "get-home-safe")
 		assertEquals(1, rewards.grants(visitor).count { it.reason == "box" })
 		val four = clear(visitor, "eat-a-lot")
-		assertEquals(4, four.item("cap")["owned"]["count"].asInt())
+		assertEquals(4, four.item("ribbon")["owned"]["count"].asInt())
 		val owned = rewards.grants(visitor).map { it.rewardId }.toSet()
-		val raised = defaults.copy(milestones = milestones + mapOf("cap" to 20, "plant" to 30), boxes = listOf(8, 12, 20))
+		val raised = defaults.copy(milestones = milestones + mapOf("ribbon" to 20, "plant" to 30), boxes = listOf(8, 12, 20))
 		save(raised, 1).andExpect { status { isOk() } }
 		val after = sync(visitor)
 		assertEquals(owned, rewards.grants(visitor).map { it.rewardId }.toSet())
-		assertEquals(4, after.item("cap")["owned"]["count"].asInt())
+		assertEquals(4, after.item("ribbon")["owned"]["count"].asInt())
 		assertEquals(2, after.item("plant")["owned"]["count"].asInt())
 		assertEquals("box", after["next"]["type"].asString())
 		assertEquals(8, after["next"]["remaining"].asInt())
 		val member = accounts.upsertGoogle(GoogleProfile(UUID.randomUUID().toString(), "settings@example.com", "회원", null))
 		rewards.mergeVisitor(visitor, member)
-		assertEquals(4, rewards.grants(member).first { it.rewardId == "cap" }.milestoneCount)
+		assertEquals(4, rewards.grants(member).first { it.rewardId == "ribbon" }.milestoneCount)
 	}
 
 	@Test fun `기준을 낮추면 추가 지급하고 상자를 꺼도 이미 받은 것은 남는다`() {
@@ -149,7 +149,7 @@ class ProgressionSettingsApiTest {
 		val visitor = UUID.randomUUID()
 		clear(visitor, "my-treat")
 		jdbc.sql("update reward_grant set milestone_count = null where owner_id = :owner").param("owner", visitor).update()
-		save(defaults.copy(milestones = defaults.milestones + ("cap" to 100))).andExpect { status { isOk() } }
-		assertEquals(1, sync(visitor).item("cap")["owned"]["count"].asInt())
+		save(defaults.copy(milestones = defaults.milestones + ("ribbon" to 100))).andExpect { status { isOk() } }
+		assertEquals(1, sync(visitor).item("ribbon")["owned"]["count"].asInt())
 	}
 }

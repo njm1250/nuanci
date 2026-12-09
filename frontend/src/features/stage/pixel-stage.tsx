@@ -718,6 +718,7 @@ export function PixelStage({
             id={HEROES[spec.hero ?? "girl"]}
             placement={set.me}
             expression={state?.meReaction}
+            hairColor={spec.hairColor}
             motion={state?.meMotion ?? "idle"}
             motionKey={state?.meKey ?? 0}
             reduced={reduced}
