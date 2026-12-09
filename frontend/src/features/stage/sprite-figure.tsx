@@ -296,9 +296,11 @@ export function SpriteFigure({
     };
   }, []);
   const propMesh = useRef<THREE.Mesh>(null);
-  const [worn, setWorn] = useState<{ meta: WearMeta; textures: Record<string, THREE.Texture> } | null>(null);
+  const [wornState, setWorn] = useState<{ key: string; meta: WearMeta; textures: Record<string, THREE.Texture> } | null>(null);
   // 아이템 id와 고른 색을 함께 키로 쓴다. 색을 바꾸면 그 색으로 칠한 그림으로 다시 자른다
   const wearIds = (wear ?? []).map((w) => `${w.id}:${w.color?.toLowerCase() ?? ""}`).join(",");
+  // 지금 쓰는 목록으로 자른 그림만 그린다. 다 벗으면(목록이 비면) 새로 자르지 않아서, 예전 그림이 남아 벗은 아이템이 계속 보였다
+  const worn = wornState?.key === wearIds ? wornState : null;
   useEffect(() => {
     let alive = true;
     const made: THREE.Texture[] = [];
@@ -318,7 +320,7 @@ export function SpriteFigure({
         textures[id] = t;
         made.push(t);
       }
-      setWorn({ meta: s.meta, textures });
+      setWorn({ key: wearIds, meta: s.meta, textures });
     });
     return () => {
       alive = false;
