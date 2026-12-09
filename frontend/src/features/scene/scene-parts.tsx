@@ -209,7 +209,7 @@ export function ResultBody({
         {active && !waiting && (
           <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade" style={{ animationDelay: `${heardAt}ms` }}>
             {said ? (
-              <span className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 border-2 border-line bg-card px-3 py-2.5">
+              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 bg-card px-3 py-3">
                 <span className="text-meta text-ink-subtle">하려던 말</span>
                 <span className="text-ui text-ink">{said}</span>
                 <span className="text-meta text-ink-subtle">들린 뜻</span>
@@ -247,7 +247,7 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
   }, [delay]);
   const shown = ready || delay <= 0;
   return (
-    <span className="relative mt-2.5 block text-ui leading-[1.6] text-ink-muted">
+    <span className="relative mt-3 block text-ui leading-[1.6] text-ink-muted">
       <span className={shown ? (delay > 0 ? "block animate-fade" : "block") : "invisible block"} aria-hidden={!shown || undefined}>
         <BoldQuoted text={text} />
       </span>

@@ -1128,7 +1128,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   </>
                 ) : (
                   <>
-                    <ul className="mt-2 space-y-2.5">
+                    <ul className="mt-3 space-y-2.5">
                     {freeFirst && freeSlot}
                     {/* 고른 뒤에는 방금 고른 말의 결과 카드를 맨 위에 두고, 나머지 보기는 그 아래에 원래 번호 그대로 둔다. 결과가 위 보기들 아래로 밀려 화면 밖에서 잘렸다 */}
                     {(choice ? [...shown.filter((x) => x.id === choice.id), ...shown.filter((x) => x.id !== choice.id)] : shown).map((c) => {
@@ -1161,7 +1161,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           </BlockButton>
                         ) : c.id === choice.id ? (
                           <Panel className="blk-strong">
-                            <div className="relative overflow-hidden px-3.5 pb-1 pt-3.5" aria-current="true">
+                            <div className="relative overflow-hidden px-4 pb-1 pt-4" aria-current="true">
                               {/* 판정 색은 도장이 찍히는 순간 같이 깔린다. 색이 내용보다 먼저 오면 빈 덩어리처럼 보인다 */}
                               {cardRevealed && <span key={`base-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-fade opacity-15 ${VERDICTS[c.verdict].color}`} />}
                               {cardRevealed && !reduced && (
@@ -1173,7 +1173,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     한 줄에 섞으면 좁은 폰에서 "왜 그런지 더 보기"가 두 줄로 꺾인다 */}
                                 {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                 {cardRevealed && (
-                                <span className="mt-3.5 block animate-fade border-t border-line pl-9">
+                                <span className="mt-3 ml-9 block animate-fade border-t border-line">
                                   {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
                                   {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
                                   <Expand as="span" open={cardRevealed && detailOpen}>
