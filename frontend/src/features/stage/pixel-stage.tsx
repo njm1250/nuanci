@@ -443,6 +443,8 @@ export type StageState = {
   dim?: boolean;
   // 상대가 지금 반응하는 중인지. reaction은 말을 고르는 순간부터 차 있어서, 반응 조명은 이 값이 켜진 뒤에만 준다
   reacting?: boolean;
+  // 주인공이 상대 반응을 받는 표정(기쁨·민망). 없으면 무표정
+  meReaction?: Expression | null;
   // 고른 말을 들은 상대가 입 밖으로 하는 영어 한마디(겉말). 반응 기호와 속마음보다 먼저 말풍선으로 띄운다
   partnerSpeaks?: string;
 };
@@ -715,6 +717,7 @@ export function PixelStage({
           <SpriteFigure
             id={HEROES[spec.hero ?? "girl"]}
             placement={set.me}
+            expression={state?.meReaction}
             motion={state?.meMotion ?? "idle"}
             motionKey={state?.meKey ?? 0}
             reduced={reduced}
