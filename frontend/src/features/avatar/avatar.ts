@@ -6,7 +6,8 @@ import type { AccessoryId, Hero } from "@/features/stage/types";
 // wear는 쓰고 있는 아이템(머리·얼굴·목에 하나씩), placed는 아지트에 둔 물건 id다. 얻어도 사용자가 쓰거나 두기 전에는 그대로 둔다.
 // placed가 없고 hidden이 있으면 얻은 물건이 모두 놓이던 때의 기록이라, 얻은 물건 중 hidden에 없는 것을 둔 것으로 본다
 // badge는 이름 옆에 다는 연속 기록 뱃지(며칠짜리), 0이면 달지 않는다
-export type Avatar = { hero: Hero; wear: AccessoryId[]; placed?: string[]; hidden?: string[]; badge?: number };
+// hairColor는 주인공 머리색 id. 없으면 그림의 기본 머리색
+export type Avatar = { hero: Hero; wear: AccessoryId[]; placed?: string[]; hidden?: string[]; badge?: number; hairColor?: string | null };
 
 const KEY = "nuanci.avatar";
 const HERO_RESET_KEY = "nuanci.heroReset";
@@ -16,7 +17,9 @@ const DEFAULT: Avatar = { hero: "girl", wear: [], placed: [] };
 function normalize(raw: Partial<Avatar> & { accessory?: AccessoryId | null }): Avatar {
   const { accessory, ...rest } = raw;
   const legacy = rest.placed === undefined && rest.hidden !== undefined;
-  return { ...DEFAULT, ...rest, placed: legacy ? undefined : (rest.placed ?? []), wear: rest.wear?.length ? rest.wear : accessory ? [accessory] : [] };
+  // 서버는 기본 머리색을 "natural"로 돌려준다
+  const hairColor = rest.hairColor && rest.hairColor !== "natural" ? rest.hairColor : null;
+  return { ...DEFAULT, ...rest, hairColor, placed: legacy ? undefined : (rest.placed ?? []), wear: rest.wear?.length ? rest.wear : accessory ? [accessory] : [] };
 }
 const listeners = new Set<() => void>();
 let lastRaw: string | null = null;
@@ -71,7 +74,8 @@ export function setAvatar(value: Avatar, saveToAccount: boolean) {
   } catch {}
   listeners.forEach((l) => l());
   if (saveToAccount) {
-    void fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) }).catch(() => {});
+    // 머리색을 기본으로 돌리면 "natural"을 보낸다. 빼고 보내면 서버는 저장된 색을 그대로 둔다
+    void fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...next, hairColor: next.hairColor ?? "natural" }) }).catch(() => {});
   }
 }
 

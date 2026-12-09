@@ -24,7 +24,8 @@ import java.util.UUID
 // placed는 아지트에 둔 물건이다. 예전 화면은 placed 없이 보내므로, 그때는 저장된 값을 그대로 둔다.
 // accessory는 아이템을 하나만 쓰던 예전 화면이 보내는 값이다. wear가 비어 있으면 이것을 쓴다
 // badge는 이름 옆에 다는 연속 기록 뱃지(며칠짜리). 0이면 떼고, 없으면 저장된 값을 그대로 둔다
-data class Avatar(val hero: String = "girl", val wear: List<String> = emptyList(), val placed: List<String>? = null, val badge: Int? = null, val accessory: String? = null)
+// hairColor는 주인공 머리색 id. "natural"이면 그림의 기본 머리색으로 돌리고, 없으면(예전 화면) 저장된 값을 그대로 둔다
+data class Avatar(val hero: String = "girl", val wear: List<String> = emptyList(), val placed: List<String>? = null, val badge: Int? = null, val accessory: String? = null, val hairColor: String? = null)
 
 data class MeResponse(val name: String?, val email: String?, val picture: String?, val cleared: List<String>, val avatar: Avatar?)
 
@@ -70,7 +71,12 @@ class MeController(private val accounts: AccountStore, private val rewards: Rewa
 			0 -> null
 			else -> req.badge.takeIf { it in StreakStore.BADGES && it <= streaks.streak(account.id).best } ?: throw ResponseStatusException(HttpStatus.FORBIDDEN)
 		}
-		accounts.saveAvatar(account.id, req.hero, wear, placed, badge)
+		val hairColor = when (req.hairColor) {
+			null -> account.hairColor
+			NATURAL_HAIR -> null
+			else -> req.hairColor.takeIf { it in HAIR_COLORS } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+		}
+		accounts.saveAvatar(account.id, req.hero, wear, placed, badge, hairColor)
 	}
 
 	@PostMapping("/cleared")
@@ -93,10 +99,13 @@ class MeController(private val accounts: AccountStore, private val rewards: Rewa
 	private fun require(token: String?) = accounts.account(token) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
 
 	private fun response(account: Account) =
-		MeResponse(account.name, account.email, account.picture, accounts.cleared(account.id), account.hero?.let { Avatar(it, account.wear, account.roomPlaced, account.badge) })
+		MeResponse(account.name, account.email, account.picture, accounts.cleared(account.id), account.hero?.let { Avatar(it, account.wear, account.roomPlaced, account.badge, hairColor = account.hairColor ?: NATURAL_HAIR) })
 
 	companion object {
 		private val HEROES = setOf("boy", "girl")
+		// 화면의 머리색 목록(frontend stage/hair.ts의 HAIR_COLORS)과 같은 id
+		private val HAIR_COLORS = setOf("black", "milk", "blonde", "pink", "blue", "wine")
+		private const val NATURAL_HAIR = "natural"
 		private val ITEM_ID = Regex("^[a-z][a-z-]{0,39}$")
 		private const val MAX_PLACED = 40
 		private const val MAX_WEAR = 4

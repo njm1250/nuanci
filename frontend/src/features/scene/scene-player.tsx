@@ -487,8 +487,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     // 주인공은 아지트에서 고른 모습으로 나온다. 아이템은 겉모습만 바꾼다
     // 첫 장면 뒤 모습 고르기 중에는 상대 자리에 다른 모습의 주인공을 세워 두 모습을 나란히 보여 준다
     const partner = heroAsk === "ask" ? (look.hero === "boy" ? "meGirl" : "me") : base.partner;
-    return { ...base, partner, hero: look.hero, wear: JSON.parse(wearKey), flags: [...(base.flags ?? []), ...(stageChoice?.flags ?? []), ...(leadFlags ? leadFlags.split(",") : [])] };
-  }, [stageSituation, stageChoice, look.hero, wearKey, leadFlags, heroAsk]);
+    return { ...base, partner, hero: look.hero, hairColor: look.hairColor, wear: JSON.parse(wearKey), flags: [...(base.flags ?? []), ...(stageChoice?.flags ?? []), ...(leadFlags ? leadFlags.split(",") : [])] };
+  }, [stageSituation, stageChoice, look.hero, look.hairColor, wearKey, leadFlags, heroAsk]);
 
   const scroller = useRef<HTMLElement>(null);
   useEffect(() => {

@@ -10,7 +10,7 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
-data class Account(val id: UUID, val email: String?, val name: String?, val picture: String?, val hero: String?, val wear: List<String>, val roomPlaced: List<String>, val badge: Int?)
+data class Account(val id: UUID, val email: String?, val name: String?, val picture: String?, val hero: String?, val wear: List<String>, val roomPlaced: List<String>, val badge: Int?, val hairColor: String? = null)
 
 // 사용자 계정, 로그인 세션, 계정에 저장한 끝낸 장면을 다룬다. 세션 토큰은 해시만 DB에 남긴다
 @Service
@@ -46,7 +46,7 @@ class AccountStore(private val jdbc: JdbcClient) {
 		if (token.isNullOrBlank()) return null
 		return jdbc.sql(
 			"""
-			select u.id, u.email, u.name, u.picture, u.hero, u.wear, u.room_placed, u.badge from user_session s join app_user u on u.id = s.user_id
+			select u.id, u.email, u.name, u.picture, u.hero, u.wear, u.room_placed, u.badge, u.hair_color from user_session s join app_user u on u.id = s.user_id
 			where s.token_hash = :hash and s.expires_at > now()
 			""",
 		).param("hash", hash(token))
@@ -56,6 +56,7 @@ class AccountStore(private val jdbc: JdbcClient) {
 					rs.getString("hero"), rs.getString("wear")?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
 					rs.getString("room_placed")?.split(",")?.filter { it.isNotBlank() }.orEmpty(),
 					rs.getObject("badge") as Int?,
+					rs.getString("hair_color"),
 				)
 			}
 			.optional().orElse(null)
@@ -90,10 +91,10 @@ class AccountStore(private val jdbc: JdbcClient) {
 		).param("visitor", visitorId).param("user", userId).update()
 	}
 
-	fun saveAvatar(userId: UUID, hero: String, wear: List<String>, placed: List<String>, badge: Int?) {
-		jdbc.sql("update app_user set hero = :hero, wear = :wear, room_placed = :placed, badge = :badge where id = :id")
+	fun saveAvatar(userId: UUID, hero: String, wear: List<String>, placed: List<String>, badge: Int?, hairColor: String?) {
+		jdbc.sql("update app_user set hero = :hero, wear = :wear, room_placed = :placed, badge = :badge, hair_color = :hair where id = :id")
 			.param("hero", hero).param("wear", wear.joinToString(",")).param("placed", placed.joinToString(","))
-			.param("badge", badge).param("id", userId).update()
+			.param("badge", badge).param("hair", hairColor).param("id", userId).update()
 	}
 
 	// 계정을 지우면 문의에 남은 계정 연결도 끊는다. 문의 내용은 답변을 위해 남긴다

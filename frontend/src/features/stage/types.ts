@@ -78,6 +78,8 @@ export type StageSpec = {
   set: SetId;
   hero?: Hero;
   wear?: Worn[];
+  // 주인공 머리색 id(stage/hair.ts의 HAIR_COLORS). 없으면 그림의 기본 머리색
+  hairColor?: string | null;
   time: Time;
   partner: CastId;
   flags?: string[];

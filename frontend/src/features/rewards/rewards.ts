@@ -77,12 +77,13 @@ function subscribe(on: () => void) {
   return () => listeners.delete(on);
 }
 
-// 머리 아이템은 서버에 하나로 있고 주인공에 따라 이름이 다르다
+// 머리 아이템은 서버에 하나로 있고 주인공에 따라 이름이 다르다.
+// 도트 주인공에는 머리 모양 그림이 없어 입어도 바뀌지 않으므로(머리색 고르기로 대신한다) 목록에서 감춘다. 서버 기록은 그대로 둔다
 function forHero(current: RewardState | null, hero: Hero): RewardState | null {
   if (!current) return current;
   return {
     ...current,
-    items: current.items.map((i) => (isHairItem(i.id) && i.name ? { ...i, name: HAIR_ITEMS[i.id][hero].name } : i)),
+    items: current.items.filter((i) => !isHairItem(i.id)).map((i) => (isHairItem(i.id) && i.name ? { ...i, name: HAIR_ITEMS[i.id][hero].name } : i)),
     next: current.next?.type === "item" && current.next.id && isHairItem(current.next.id) ? { ...current.next, name: HAIR_ITEMS[current.next.id][hero].name } : current.next,
   };
 }
