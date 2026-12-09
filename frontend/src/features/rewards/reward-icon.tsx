@@ -2,6 +2,7 @@
 
 import { useAvatar } from "@/features/avatar/avatar";
 import { isHairItem } from "@/features/stage/hair";
+import { SPRITE_VERSION } from "@/features/stage/sprite-version";
 import { COLOR_HEX, type RewardColor } from "./rewards";
 
 // 보상 아이템의 12×12 픽셀 아이콘. c는 고른 색이 들어가는 자리다
@@ -79,8 +80,16 @@ const ICONS: Record<string, string[]> = {
   locked: ["", "", "....kkkk....", "...k....k...", "...k....k...", "..kkkkkkkk..", "..kkkwwkkk..", "..kkkwwkkk..", "..kkkkkkkk.."],
 };
 
+// 도트 주인공용으로 다시 그린 아이템은 무대 그림을 줄인 아이콘(CDN /sprites/wear-icon)을 쓴다
+const DRAWN = new Set(["ribbon", "heart-glasses", "earmuffs", "chick-nest", "bear-beanie", "reindeer", "sheep-towel", "pearl-pins", "cup-noodle"]);
+
 export function RewardIcon({ id, color, size = 36, className }: { id: string; color?: RewardColor | null; size?: number; className?: string }) {
   const { hero } = useAvatar();
+  if (DRAWN.has(id)) {
+    // CDN의 작은 도트 그림이라 next/image 최적화가 필요 없다
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`${process.env.NEXT_PUBLIC_VOICE_BASE ?? ""}/sprites/wear-icon/${id}.png?v=${SPRITE_VERSION}`} width={size} height={size} alt="" aria-hidden className={className} />;
+  }
   const rows = ICONS[isHairItem(id) && hero === "boy" ? `${id}-boy` : id] ?? ICONS.locked;
   // 아이콘마다 줄 수가 달라서 세로 가운데에 놓는다
   const top = Math.floor((12 - rows.length) / 2);

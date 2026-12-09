@@ -104,16 +104,16 @@ class AccountApiTest {
 		mvc.put("/api/me/avatar") {
 			cookie(session)
 			contentType = MediaType.APPLICATION_JSON
-			content = """{"hero":"girl","accessory":"crown","placed":[]}"""
+			content = """{"hero":"girl","accessory":"reindeer","placed":[]}"""
 		}.andExpect { status { isForbidden() } }
 		mvc.put("/api/me/avatar") {
 			cookie(session)
 			contentType = MediaType.APPLICATION_JSON
-			content = """{"hero":"girl","wear":["cap"],"placed":[]}"""
+			content = """{"hero":"girl","wear":["ribbon"],"placed":[]}"""
 		}.andExpect { status { isNoContent() } }
 		mvc.get("/api/me") { cookie(session) }.andExpect {
 			jsonPath("$.avatar.hero") { value("girl") }
-			jsonPath("$.avatar.wear[0]") { value("cap") }
+			jsonPath("$.avatar.wear[0]") { value("ribbon") }
 			jsonPath("$.avatar.placed.length()") { value(0) }
 		}
 		// 얻은 물건만 쓰고 둘 수 있다
@@ -125,7 +125,7 @@ class AccountApiTest {
 		mvc.put("/api/me/avatar") {
 			cookie(session)
 			contentType = MediaType.APPLICATION_JSON
-			content = """{"hero":"boy","wear":["cap"],"placed":["plant"]}"""
+			content = """{"hero":"boy","wear":["ribbon"],"placed":["plant"]}"""
 		}.andExpect { status { isNoContent() } }
 		mvc.get("/api/me") { cookie(session) }.andExpect {
 			jsonPath("$.avatar.wear.length()") { value(1) }

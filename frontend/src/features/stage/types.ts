@@ -7,7 +7,17 @@ export type CastId = "me" | "meGirl" | "sam" | "alex" | "barista" | "jordan" | "
 export type Hero = "boy" | "girl";
 
 // 주인공이 쓰는 꾸미기 아이템. 장면 내용에는 영향이 없고 겉모습만 바꾼다
+// 앞의 9개가 지금 주는 아이템(도트 주인공용으로 다시 그림). cap~badge는 옛 아이템이라 무대 대체 그림(wear.tsx)과 옛 저장값을 읽을 때만 쓴다
 export type AccessoryId =
+  | "ribbon"
+  | "heart-glasses"
+  | "earmuffs"
+  | "chick-nest"
+  | "bear-beanie"
+  | "reindeer"
+  | "sheep-towel"
+  | "pearl-pins"
+  | "cup-noodle"
   | "cap"
   | "glasses"
   | "headphones"

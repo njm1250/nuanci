@@ -159,10 +159,10 @@ const roomScript: Script<Room> = async (a) => {
   a.mark("filled");
 };
 
-const OWNED = ["cap", "plant", "headphones"];
+const OWNED = ["ribbon", "plant", "earmuffs"];
 const NEW = "fishbowl";
-const LOCKED = ["crown", "trophy", "cake", "mic", "camera", "lamp", "clock", "rug", "gamepad"];
-const EXTRA = ["frame", "ramen", "flower", "dumbbell", "badge", "poster", "pudding", "beanie", "scarf", "bowtie", "glasses"];
+const LOCKED = ["reindeer", "trophy", "cake", "mic", "camera", "lamp", "clock", "rug", "gamepad"];
+const EXTRA = ["frame", "ramen", "chick-nest", "dumbbell", "cup-noodle", "poster", "pudding", "bear-beanie", "sheep-towel", "pearl-pins", "heart-glasses"];
 
 // 아지트 아이템 칸. 장면을 끝내면 빈 칸 하나가 새 물건으로 채워지고, 옆에 선 Mochi가 콩콩 뛴다
 export function RoomArt() {

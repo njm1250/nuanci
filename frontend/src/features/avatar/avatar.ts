@@ -13,13 +13,29 @@ const KEY = "nuanci.avatar";
 const HERO_RESET_KEY = "nuanci.heroReset";
 const DEFAULT: Avatar = { hero: "girl", wear: [], placed: [] };
 
+// 도트 주인공에 맞게 아이템을 다시 그리면서 옛 아이템을 같은 보상 자리의 새 아이템으로 바꿨다(서버 V42와 같은 표). 비니·꽃 핀은 자리가 없어 벗긴다
+const RENAMED: Partial<Record<AccessoryId, AccessoryId | null>> = {
+  cap: "ribbon",
+  glasses: "heart-glasses",
+  headphones: "earmuffs",
+  scarf: "chick-nest",
+  "cat-ears": "bear-beanie",
+  crown: "reindeer",
+  sunglasses: "sheep-towel",
+  bowtie: "pearl-pins",
+  badge: "cup-noodle",
+  beanie: null,
+  flower: null,
+};
+const renamed = (wear: AccessoryId[]) => wear.flatMap((id) => (id in RENAMED ? (RENAMED[id] ? [RENAMED[id]!] : []) : [id]));
+
 // 아이템을 하나만 쓰던 때 저장한 accessory를 wear 목록으로 바꾼다
 function normalize(raw: Partial<Avatar> & { accessory?: AccessoryId | null }): Avatar {
   const { accessory, ...rest } = raw;
   const legacy = rest.placed === undefined && rest.hidden !== undefined;
   // 서버는 기본 머리색을 "natural"로 돌려준다
   const hairColor = rest.hairColor && rest.hairColor !== "natural" ? rest.hairColor : null;
-  return { ...DEFAULT, ...rest, hairColor, placed: legacy ? undefined : (rest.placed ?? []), wear: rest.wear?.length ? rest.wear : accessory ? [accessory] : [] };
+  return { ...DEFAULT, ...rest, hairColor, placed: legacy ? undefined : (rest.placed ?? []), wear: renamed(rest.wear?.length ? rest.wear : accessory ? [accessory] : []) };
 }
 const listeners = new Set<() => void>();
 let lastRaw: string | null = null;

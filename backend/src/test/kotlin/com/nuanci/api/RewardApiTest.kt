@@ -54,8 +54,9 @@ class RewardApiTest {
 		val visitor = UUID.randomUUID()
 		clear(visitor, "my-treat").andExpect {
 			status { isOk() }
-			jsonPath("$.granted[0]") { value("cap") }
-			jsonPath("${item("cap")}.owned.color") { value("red") }
+			jsonPath("$.granted[0]") { value("ribbon") }
+			// 다시 그린 아이템은 색을 고르지 않는다
+			jsonPath("${item("ribbon")}.owned.color") { value(null as Any?) }
 			jsonPath("${item("plant")}.name") { value(null as Any?) }
 			jsonPath("${item("plant")}.lock.remaining") { value(4) }
 			jsonPath("$.next.name") { value("러그") }
@@ -75,8 +76,8 @@ class RewardApiTest {
 		sync(visitor, all).andExpect {
 			status { isOk() }
 			jsonPath("${item("plant")}.owned.reason") { value("milestone") }
-			jsonPath("${item("glasses")}.owned") { value(null as Any?) }
-			jsonPath("$.next.name") { value("동그란 안경") }
+			jsonPath("${item("heart-glasses")}.owned") { value(null as Any?) }
+			jsonPath("$.next.name") { value("하트 안경") }
 		}
 	}
 
@@ -110,18 +111,14 @@ class RewardApiTest {
 	}
 
 	@Test
-	fun `색은 고를 수 있는 것만 바꾼다`() {
+	fun `색이 없는 아이템은 색을 바꾸지 않는다`() {
 		val visitor = UUID.randomUUID()
 		clear(visitor, "my-treat")
-		mvc.put("/api/rewards/cap/color") {
+		mvc.put("/api/rewards/ribbon/color") {
 			contentType = MediaType.APPLICATION_JSON
 			content = """{"visitorId":"$visitor","color":"blue"}"""
-		}.andExpect { status { isNoContent() } }
-		mvc.put("/api/rewards/cap/color") {
-			contentType = MediaType.APPLICATION_JSON
-			content = """{"visitorId":"$visitor","color":"pink"}"""
 		}.andExpect { status { isBadRequest() } }
-		sync(visitor, emptyList()).andExpect { jsonPath("${item("cap")}.owned.color") { value("blue") } }
+		sync(visitor, emptyList()).andExpect { jsonPath("${item("ribbon")}.owned.color") { value(null as Any?) } }
 	}
 
 	@Test
@@ -132,8 +129,8 @@ class RewardApiTest {
 		val state = start.redirectedUrl!!.substringAfter("state=")
 		val session = mvc.get("/api/auth/google/callback?code=reward&state=$state") { cookie(start.getCookie("nuanci_oauth")!!) }
 			.andReturn().response.getCookie("nuanci_session")!!
-		sync(visitor, listOf("my-treat"), session).andExpect { jsonPath("${item("cap")}.owned") { exists() } }
+		sync(visitor, listOf("my-treat"), session).andExpect { jsonPath("${item("ribbon")}.owned") { exists() } }
 		// 옮긴 뒤 방문자 몫은 비어 있다
-		sync(visitor, emptyList()).andExpect { jsonPath("${item("cap")}.owned") { value(null as Any?) } }
+		sync(visitor, emptyList()).andExpect { jsonPath("${item("ribbon")}.owned") { value(null as Any?) } }
 	}
 }
