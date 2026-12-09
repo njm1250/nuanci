@@ -29,7 +29,7 @@ import { ImagineBubble } from "./imagine-bubble";
 
 import { loadVoiceScene, primeAudio, sfx, voiceMs } from "./sfx";
 import { useTranslationOn } from "./translation";
-import { type Beat, type Choice, type Scene } from "./types";
+import { type Beat, type Choice, type Expression, type Scene } from "./types";
 import { heardAs, Num, StakesNote, VERDICTS } from "./verdict";
 import { IMPACT, SAD } from "@/features/stage/reaction-fx";
 import { markCleared, useCleared } from "./progress";
@@ -74,6 +74,8 @@ const SAYS_MS = 2200;
 const SAYS_AGAIN_MS = 1000;
 const SAYS_MIN_MS = 1300;
 // 이미 본 보기를 다시 누르면 겉말 없이 이만큼 뒤에 바로 속마음이 뜬다. 같은 반응을 다시 기다리게 하지 않는다
+// 상대가 반응한 뒤 주인공이 표정으로 받기까지(한 박자). 반응 기호·말풍선이 먼저 읽히고 주인공이 뒤따른다
+const HERO_FEEL_AFTER = 700;
 const REACT_AGAIN = 350;
 // 장면에 들어와 첫 대사가 뜨기 전 무대만 보이는 시간
 const INTRO_MS = 400;
@@ -639,6 +641,19 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const asking = !choice && !fl && !liveDraft && !wrapped && !leading && phase !== "transition" && heroAsk === "off";
   // 내 말이 어떻게 들렸는지 기다리는 동안 칩튠을 깐다. 결과가 오면 끊긴다
   const freePending = fl?.outcome === "pending";
+  // 주인공의 받는 표정: 상대가 반응하고 한 박자 뒤 오해의 크기만큼 받는다. 통했으면 기쁨, 어색하거나 작은 오해면 가벼운 민망,
+  // 상대가 크게 놀라는 큰 오해(반응 컷신이 나오는 말)면 크게 당황한다. 다음 말로 넘어가면 무표정으로 돌아간다
+  const heroFeelVerdict = !endingOn && !beat && !wrapped ? (fl?.outcome === "reacted" ? fl.verdict : partnerReacts ? stageChoice?.verdict : undefined) : undefined;
+  const heroFeelKey = fl ? 5000 + freeKey : stageKey;
+  const [heroFeltKey, setHeroFeltKey] = useState<number | null>(null);
+  useEffect(() => {
+    if (!heroFeelVerdict) return;
+    const t = window.setTimeout(() => setHeroFeltKey(heroFeelKey), HERO_FEEL_AFTER);
+    return () => clearTimeout(t);
+  }, [heroFeelKey, heroFeelVerdict]);
+  const bigBlunder = !fl && Boolean(stageChoice && stageChoice.stakes === "big" && IMPACT.has(stageChoice.expression));
+  const meReaction: Expression | null =
+    heroFeelVerdict && heroFeltKey === heroFeelKey ? (heroFeelVerdict === "good" ? "happy" : bigBlunder ? "shocked" : "awkward") : null;
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
 
   // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다.
@@ -875,6 +890,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
                   dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
                   reacting: (partnerReacts || fl?.outcome === "reacted") && !endingOn && !beat && !wrapped,
+                  meReaction,
                 })}
                 onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
               />
