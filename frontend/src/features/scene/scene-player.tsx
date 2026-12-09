@@ -641,7 +641,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const asking = !choice && !fl && !liveDraft && !wrapped && !leading && phase !== "transition" && heroAsk === "off";
   // 내 말이 어떻게 들렸는지 기다리는 동안 칩튠을 깐다. 결과가 오면 끊긴다
   const freePending = fl?.outcome === "pending";
-  // 주인공의 받는 표정: 상대가 반응하고 한 박자 뒤, 통했으면 기뻐하고 다르게·어색하게 들렸으면 민망해한다. 다음 말로 넘어가면 무표정으로 돌아간다
+  // 주인공의 받는 표정: 상대가 반응하고 한 박자 뒤 오해의 크기만큼 받는다. 통했으면 기쁨, 어색하거나 작은 오해면 가벼운 민망,
+  // 상대가 크게 놀라는 큰 오해(반응 컷신이 나오는 말)면 크게 당황한다. 다음 말로 넘어가면 무표정으로 돌아간다
   const heroFeelVerdict = !endingOn && !beat && !wrapped ? (fl?.outcome === "reacted" ? fl.verdict : partnerReacts ? stageChoice?.verdict : undefined) : undefined;
   const heroFeelKey = fl ? 5000 + freeKey : stageKey;
   const [heroFeltKey, setHeroFeltKey] = useState<number | null>(null);
@@ -650,7 +651,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     const t = window.setTimeout(() => setHeroFeltKey(heroFeelKey), HERO_FEEL_AFTER);
     return () => clearTimeout(t);
   }, [heroFeelKey, heroFeelVerdict]);
-  const meReaction: Expression | null = heroFeelVerdict && heroFeltKey === heroFeelKey ? (heroFeelVerdict === "good" ? "happy" : "awkward") : null;
+  const bigBlunder = !fl && Boolean(stageChoice && stageChoice.stakes === "big" && IMPACT.has(stageChoice.expression));
+  const meReaction: Expression | null =
+    heroFeelVerdict && heroFeltKey === heroFeelKey ? (heroFeelVerdict === "good" ? "happy" : bigBlunder ? "shocked" : "awkward") : null;
   useEffect(() => (freePending ? sfx.thinking() : undefined), [freePending]);
 
   // 반응 컷신: 큰 오해가 터지는 말에 상대가 반응하는 순간, 배경을 걷고 상대만 가슴샷으로 집중선 위에 보여 준다.
