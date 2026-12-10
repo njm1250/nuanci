@@ -17,6 +17,7 @@ import { playStreak, useStreakMoment } from "@/features/streak/streak";
 import { preloadStage, Stage } from "@/features/stage/stage";
 import type { StageState } from "@/features/stage/pixel-stage";
 import { HeroAsk, heroAsked, markHeroAsked } from "@/features/avatar/hero-ask";
+import { HeroLookPicker } from "@/features/avatar/hero-look-picker";
 import { currentAvatar, setAvatar } from "@/features/avatar/avatar";
 import { useAccount } from "@/features/account/account";
 import { PartnerFace } from "@/features/stage/partner-face";
@@ -209,20 +210,36 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const teaser = hideTeaser ? null : guessed ? guessTeaser : (own?.teaser ?? null);
   const nextAsk = guessed ? guessAsk : (own?.nextAsk ?? null);
   const look = useHeroLook();
-  // 첫 장면 뒤 무대 위 모습 고르기(동물의 숲식 대화 선택지). off → ask(엔딩 컷 뒤) → done(고른 직후 한마디) → off
-  const [heroAsk, setHeroAsk] = useState<"off" | "ask" | "done">("off");
+  // 첫 장면 뒤 모습 고르기. 게임의 캐릭터 고르기처럼 엔딩과 완료 화면 사이에 한 장면으로 둔다.
+  // wait(엔딩 컷을 끝까지 보고 '다음!'을 누를 때까지) → ask(무대에 두 모습, 아래에 모습·머리색 칸) → off(완료 화면)
+  // 시간으로 띄우면 엔딩 대사를 자르고, 완료 화면을 보던 눈은 무대가 바뀐 걸 몰랐다. 그래서 하단 버튼으로만 넘어간다
+  const [heroAsk, setHeroAsk] = useState<"off" | "wait" | "ask">("off");
+  const [heroDone, setHeroDone] = useState(false);
+  const heroAt = useRef("");
   const account = useAccount();
-  const pickHero = (side: "left" | "right") => {
-    const hero = side === "left" ? look.hero : look.hero === "boy" ? "girl" : "boy";
+  const heroKey = () => `${currentAvatar().hero}/${currentAvatar().hairColor ?? "natural"}`;
+  // 무대에서 오른쪽(다른 모습)을 누르면 그 모습으로 바꾼다. 고른 모습은 늘 왼쪽 주인공 자리에 선다
+  const pickHero = (who: "me" | "partner") => {
+    const hero = who === "me" ? look.hero : look.hero === "boy" ? "girl" : "boy";
     sfx.heroHi(hero);
-    markHeroAsked(hero);
-    setAvatar({ ...currentAvatar(), hero }, account.status === "member");
-    setHeroAsk("done");
-    window.setTimeout(() => setHeroAsk("off"), 1600);
+    if (who === "partner") setAvatar({ ...currentAvatar(), hero }, account.status === "member");
+  };
+  const openHero = () => {
+    heroAt.current = heroKey();
+    sfx.whoosh();
+    setHeroAsk("ask");
+    send({ type: "hero_shown" });
+  };
+  const finishHero = () => {
+    const now = heroKey();
+    markHeroAsked(currentAvatar().hero);
+    send({ type: "hero_picked", choiceId: `${now}/${now === heroAt.current ? "kept" : "changed"}` });
+    setHeroDone(true);
+    setHeroAsk("off");
   };
   // 고르는 동안 무대의 상대 말·소품·반응은 비운다(두 모습만 나란히)
   const maskForAsk = (st: StageState): StageState =>
-    heroAsk !== "off" ? { ...st, partnerLine: undefined, partnerSpeaks: undefined, partnerSays: undefined, partnerProp: undefined, reaction: null, meNote: undefined, meLine: undefined } : st;
+    heroAsk === "ask" ? { ...st, partnerLine: undefined, partnerSpeaks: undefined, partnerSays: undefined, partnerProp: undefined, reaction: null, meNote: undefined, meLine: undefined } : st;
   const rewards = useRewards();
   // 보상과 연속 기록은 입구를 닫아 둔 동안 완료 화면과 무대에 띄우지 않는다(site/lean.ts)
   const pendingRewards = usePendingRewards(scene.id);
@@ -363,13 +380,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   }, [wrapped, ending, endingStep, reduced]);
   const endingOn = wrapped && ending !== undefined && endingStep !== "off";
   const partnerEnds = endingOn && ending.who === "partner";
-  // 첫 장면(끝낸 장면이 이 장면뿐)의 엔딩 컷이 터지고 잠시 뒤, 한 번도 안 물어봤으면 무대 위에서 모습을 묻는다
+  // 첫 장면(끝낸 장면이 이 장면뿐)이고 한 번도 안 물어봤으면 엔딩 뒤에 모습 고르기를 끼운다. 그동안 완료 화면은 미뤄 둔다
   const firstScene = cleared.length <= 1;
-  useEffect(() => {
-    if (!wrapped || endingStep !== "punch" || !firstScene || heroAsked() || preview) return;
-    const t = window.setTimeout(() => setHeroAsk("ask"), reduced ? 0 : 2200);
-    return () => clearTimeout(t);
-  }, [wrapped, endingStep, firstScene, preview, reduced]);
+  const wrapShown = wrapped && heroAsk === "off";
   const stageKey = f.reactionKey * 100 + (endingOn ? (endingStep === "beat" ? 10 : 20) : 0) + (beat ? 40 + leadIdx * 2 : 0) + (later ? 1 : 0) + (wrapped ? 5 : 0);
   // 고른 뒤 상대 말풍선을 질문에서 상대 반응으로 바꿔, 판정만이 아니라 "그래서 상대가 뭐래?"까지 무대에서 이어진다.
   // 생각 말풍선(imagine)이 있으면 그게 사라진 뒤에 바꾼다. 같은 자리 근처라 겹치면 둘 다 안 읽힌다
@@ -462,15 +475,16 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const [prizeStep, setPrizeStep] = useState<"wait" | "on" | "off">("wait");
   const prizeId = prize?.id;
   // 엔딩 컷이 있으면 펀치라인 '탁'이 끝난 뒤에 연속 기록이 뜬다. 팡파르·연속 기록·펀치 소리가 겹쳐 한 덩어리로 들리지 않게 한 번에 하나씩 울린다
-  const streakAt = ending && !reduced ? PUNCH_AT + PUNCH_SOUND_MS : STREAK_DELAY;
+  // 모습 고르기를 마치고 완료 화면이 뜰 때는 엔딩이 이미 끝났으므로 바로 이어 간다
+  const streakAt = ending && !reduced && !heroDone ? PUNCH_AT + PUNCH_SOUND_MS : STREAK_DELAY;
   // 엔딩 컷이 있으면 펀치라인을 읽고 난 뒤에 새 물건이 들어온다
-  const rewardAt = Math.max(streakAt + (streakMoment ? AFTER_STREAK : 0), ending && !reduced ? PUNCH_AT + PUNCH_HOLD : 0);
+  const rewardAt = Math.max(streakAt + (streakMoment ? AFTER_STREAK : 0), ending && !reduced && !heroDone ? PUNCH_AT + PUNCH_HOLD : 0);
   useEffect(() => {
-    if (!wrapped || !prizeId || prizeStep === "off") return;
+    if (!wrapShown || !prizeId || prizeStep === "off") return;
     const t = window.setTimeout(() => setPrizeStep(prizeStep === "wait" ? "on" : "off"), prizeStep === "wait" ? rewardAt : PRIZE_MS);
     return () => clearTimeout(t);
-  }, [wrapped, prizeId, prizeStep, rewardAt]);
-  const prizeOn = wrapped && prize !== null && prizeStep === "on";
+  }, [wrapShown, prizeId, prizeStep, rewardAt]);
+  const prizeOn = wrapShown && prize !== null && prizeStep === "on";
   // 새로 받은 쓰는 아이템은 받는 순간 무대에서 미리 써 본다. 같은 자리(머리·얼굴·목)에 쓰던 것은 잠깐 벗는다
   const tryOn = prizeOn && prize.kind === "wear" && !isUnopened(prize) ? prize : null;
   const shownWear: Worn[] = tryOn
@@ -709,12 +723,13 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
       // 다음 장면이 있으면 하단 다음 버튼이 뜬다. 예고 실험에서 버튼까지 닿은 사람(분모)을 이 표시로 센다
       send({ type: "wrap_viewed", choiceId: next ? "next" : "last" });
     }
+    if (!fanfared.current && firstScene && !preview && !heroAsked()) setHeroAsk("wait");
     fanfared.current = true;
     setWrapped(true);
   };
 
   // 새 아이템을 써 보면 주인공이 손뼉을 친다
-  const celebrate = wrapped && granted.some((i) => i.kind === "wear" && look.isWorn(i.id));
+  const celebrate = wrapShown && granted.some((i) => i.kind === "wear" && look.isWorn(i.id));
   // 새로 얻은 물건을 계속 쓰거나 둔 채로 다음 장면에 가는지 지표로 남긴다
   const keptNew = granted.filter((i) => (i.kind === "wear" ? look.isWorn(i.id) : look.placed.includes(i.id)));
   // 펀치라인이 나오기 전에 다음 장면을 누르면 첫 탭은 엔딩을 바로 보여 주고, 다음 탭에 넘어간다
@@ -892,7 +907,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   reacting: (partnerReacts || fl?.outcome === "reacted") && !endingOn && !beat && !wrapped,
                   meReaction,
                 })}
-                onPick={heroAsk === "ask" ? (who) => pickHero(who === "me" ? "left" : "right") : undefined}
+                onPick={heroAsk === "ask" ? pickHero : undefined}
               />
               {beat?.who === "mochi" && <MochiCameo step="punch" line={beat.line} className={MOCHI_TUCK_LIFT} />}
               {beat && <BeatDots total={lead.length} at={leadIdx} />}
@@ -949,10 +964,10 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   </div>
                 </div>
               )}
-              {endingOn && ending.who === "mochi" && heroAsk === "off" && <MochiCameo step={endingStep} line={ending.line} className={MOCHI_TUCK_LIFT} />}
-              {heroAsk !== "off" && <HeroAsk done={heroAsk === "done"} onPick={pickHero} />}
+              {endingOn && ending.who === "mochi" && heroAsk !== "ask" && <MochiCameo step={endingStep} line={ending.line} className={MOCHI_TUCK_LIFT} />}
+              {heroAsk === "ask" && <HeroAsk />}
               {/* 펀치라인은 장면의 웃음이라 뜻 보기와 상관없이 늘 자막을 붙인다. 못 알아들으면 끝맛이 사라진다 */}
-              {endingOn && endingStep === "punch" && heroAsk === "off" && <Subtitle text={ending.meaning} className={STAGE_TUCK_LIFT} />}
+              {endingOn && endingStep === "punch" && heroAsk !== "ask" && <Subtitle text={ending.meaning} className={STAGE_TUCK_LIFT} />}
               {later && !endingOn && !beat && (
                 <p className="pointer-events-none absolute right-2 top-2 animate-fade bg-ink px-2 py-1 font-label text-meta leading-none text-fg">
                   {timeCue ?? (
@@ -1004,7 +1019,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 </p>
               </div>
             </Panel>
-          ) : wrapped ? (
+          ) : wrapped && heroAsk === "ask" ? (
+            <div key="hero" className="animate-rise">
+              <HeroLookPicker avatar={look.avatar} member={account.status === "member"} idPrefix="first-hero" />
+              <p className="mt-3 text-meta text-fg-subtle">아지트에서 언제든 바꿀 수 있어</p>
+            </div>
+          ) : wrapped && heroAsk === "wait" ? null : wrapped ? (
             <WrapUp
               key="wrap"
               scene={scene}
@@ -1025,7 +1045,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               rewardAt={rewardAt}
               pickedIds={pickedIdsAll}
               nextAsk={nextAsk}
-              askAt={ending && !reduced ? PUNCH_AT + PUNCH_HOLD : 600}
+              askAt={ending && !reduced && !heroDone ? PUNCH_AT + PUNCH_HOLD : 600}
               onNext={() => send({ type: "next_clicked", choiceId: "card" })}
               runOn={runOn}
               order={order}
@@ -1290,6 +1310,14 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             ) : f.done && !wrapped ? (
               <BlockButton primary onClick={wrapUp} className="w-full" faceClassName="py-3.5 text-center">
                 다 봤어!
+              </BlockButton>
+            ) : heroAsk === "wait" ? (
+              <BlockButton primary onClick={() => (ending && endingStep !== "punch" ? punch() : openHero())} className="w-full" faceClassName="py-3.5 text-center">
+                다음!
+              </BlockButton>
+            ) : heroAsk === "ask" ? (
+              <BlockButton primary onClick={finishHero} className="w-full" faceClassName="py-3.5 text-center">
+                이걸로 할래!
               </BlockButton>
             ) : f.done ? (
               next ? (
