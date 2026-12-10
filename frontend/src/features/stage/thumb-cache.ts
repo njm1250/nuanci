@@ -38,7 +38,8 @@ function subscribe(on: () => void) {
 }
 
 export function thumbKey(spec: StageSpec) {
-  return JSON.stringify([spec.set, spec.time, spec.partner, spec.hero ?? "girl", spec.wear ?? [], spec.flags ?? [], spec.decor ?? []]);
+  // 머리색은 고른 경우에만 붙인다. 붙이지 않은 무대는 이미 저장된 그림을 그대로 쓴다
+  return JSON.stringify([spec.set, spec.time, spec.partner, spec.hero ?? "girl", spec.wear ?? [], spec.flags ?? [], spec.decor ?? [], ...(spec.hairColor ? [spec.hairColor] : [])]);
 }
 
 // 이 무대의 썸네일 주소. 아직 없고 wanted(카드가 화면 가까이 왔을 때)면 그릴 차례에 올리고 null을 돌려준다

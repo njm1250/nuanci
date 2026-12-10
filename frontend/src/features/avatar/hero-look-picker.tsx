@@ -13,7 +13,8 @@ const HERO_LABELS: Record<Hero, string> = { boy: "남자", girl: "여자" };
 const NATURAL_HAIR: Record<Hero, string> = { girl: "#4a2e27", boy: "#26304f" };
 
 // 주인공 모습과 머리색을 고르는 칸. 아지트 옷장과 첫 장면 뒤 모습 고르기가 같이 쓴다. 누르는 즉시 저장되고 무대에 바로 보인다
-export function HeroLookPicker({ avatar, member, idPrefix = "hero" }: { avatar: Avatar; member: boolean; idPrefix?: string }) {
+export function HeroLookPicker({ avatar, member, idPrefix = "hero", onChange }: { avatar: Avatar; member: boolean; idPrefix?: string; onChange?: () => void }) {
+  const change = (next: Avatar) => (setAvatar(next, member), onChange?.());
   return (
     <>
       <span id={`${idPrefix}-label`} className="font-label text-ui text-fg-muted">
@@ -28,12 +29,12 @@ export function HeroLookPicker({ avatar, member, idPrefix = "hero" }: { avatar: 
               key={hero}
               type="button"
               aria-label={HERO_LABELS[hero]}
-              onClick={() => (sfx.heroHi(hero), setAvatar({ ...avatar, hero }, member))}
+              onClick={() => (sfx.heroHi(hero), change({ ...avatar, hero }))}
               aria-pressed={on}
               className={`relative block aspect-[4/3] overflow-hidden border-2 transition-colors duration-fast ${on ? "border-fg" : "border-line hover:border-fg"}`}
             >
               {/* 아지트 무대 그림을 주인공 쪽으로 크게 잘라 얼굴과 몸이 보이게 한다 */}
-              <SceneThumb stage={HERO_STAGE} hero={hero} className="absolute left-[-18%] top-[-62%] h-[200%] w-[200%]" />
+              <SceneThumb stage={HERO_STAGE} hero={hero} hairColor={avatar.hairColor} className="absolute left-[-18%] top-[-62%] h-[200%] w-[200%]" />
               {on && <span aria-hidden className="absolute right-1.5 top-1.5 grid size-5 place-items-center bg-fg font-label text-meta leading-none text-page">✓</span>}
             </button>
           );
@@ -53,7 +54,7 @@ export function HeroLookPicker({ avatar, member, idPrefix = "hero" }: { avatar: 
               role="radio"
               aria-checked={on}
               aria-label={c.name}
-              onClick={() => (sfx.tap(), setAvatar({ ...avatar, hairColor: c.id }, member))}
+              onClick={() => (sfx.tap(), change({ ...avatar, hairColor: c.id }))}
               className={`relative aspect-square min-h-11 border-2 transition-colors duration-fast ${on ? "border-fg" : "border-line hover:border-fg"}`}
             >
               <span aria-hidden className="absolute inset-1" style={{ backgroundColor: c.swatch }} />

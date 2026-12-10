@@ -215,6 +215,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   // 시간으로 띄우면 엔딩 대사를 자르고, 완료 화면을 보던 눈은 무대가 바뀐 걸 몰랐다. 그래서 하단 버튼으로만 넘어간다
   const [heroAsk, setHeroAsk] = useState<"off" | "wait" | "ask">("off");
   const [heroDone, setHeroDone] = useState(false);
+  // 모습이나 머리색을 바꿀 때마다 무대의 내가 한 번 통 튀며 웃는다. 고른 결과가 무대에 바로 입혀진 걸 눈으로 따라가게 한다
+  const [heroPop, setHeroPop] = useState(0);
   const heroAt = useRef("");
   const account = useAccount();
   const heroKey = () => `${currentAvatar().hero}/${currentAvatar().hairColor ?? "natural"}`;
@@ -223,6 +225,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     const hero = who === "me" ? look.hero : look.hero === "boy" ? "girl" : "boy";
     sfx.heroHi(hero);
     if (who === "partner") setAvatar({ ...currentAvatar(), hero }, account.status === "member");
+    setHeroPop((n) => n + 1);
   };
   const openHero = () => {
     heroAt.current = heroKey();
@@ -846,7 +849,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           {/* 데스크톱은 상황 한 줄을 무대 바로 위에 둔다. 대사가 흐르는 동안 읽을 것(상황·대사·자막)이 전부 왼쪽에 있어야 눈이 오른쪽 칸과 무대를 오가지 않는다.
               오른쪽 칸 맨 위 Mochi 한마디와 같은 높이(44px 칸)에 놓이고, 아래 무대와 오른쪽 첫 칸의 윗선도 같은 줄에 온다(Mochi 줄이 1px 더 높아 간격을 5px로 둔다). 왼쪽은 "무슨 상황인지", 오른쪽은 "내가 할 일"로 나뉜다.
               무대 띠(bg-ink) 안에 두면 글자가 흰색으로 바뀌어서 띠 밖에 둔다 */}
-          <p className="mb-[5px] hidden min-h-11 items-end text-body leading-snug text-fg-muted md:flex"><span><NowLast text={stageSituation.context} /></span></p>
+          <p className="mb-[5px] hidden min-h-11 items-end text-body leading-snug text-fg-muted md:flex"><span>{heroAsk !== "ask" && <NowLast text={stageSituation.context} />}</span></p>
         <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : closeUp ? () => setCutOutKey(stageKey) : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
@@ -857,8 +860,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 reduced={reduced}
                 bubbleScale={bubbleScale}
                 state={maskForAsk({
-                  meMotion: prizeOn ? "bounce" : celebrate ? "clap" : beat?.who === "me" && beat.motion ? beat.motion : (stageChoice?.meMotion ?? stageSituation.meIdle?.motion),
-                  meKey: prizeOn ? stageKey + 1000 : fl ? 5000 + freeKey : stageKey,
+                  meMotion: heroAsk === "ask" && heroPop ? "bounce" : prizeOn ? "bounce" : celebrate ? "clap" : beat?.who === "me" && beat.motion ? beat.motion : (stageChoice?.meMotion ?? stageSituation.meIdle?.motion),
+                  meKey: heroAsk === "ask" ? 7000 + heroPop : prizeOn ? stageKey + 1000 : fl ? 5000 + freeKey : stageKey,
                   // 방에 둘 물건과 상자는 선물 상자를 들고 받는다
                   meProp: prizeOn && !tryOn ? "gift" : (heldMe ?? stageChoice?.meProp ?? stageSituation.meIdle?.prop),
                   meNote: prizeOn ? <PrizeNote item={prize} /> : undefined,
@@ -905,7 +908,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
                   dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
                   reacting: (partnerReacts || fl?.outcome === "reacted") && !endingOn && !beat && !wrapped,
-                  meReaction,
+                  meReaction: heroAsk === "ask" && heroPop ? "happy" : meReaction,
                 })}
                 onPick={heroAsk === "ask" ? pickHero : undefined}
               />
@@ -1021,7 +1024,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             </Panel>
           ) : wrapped && heroAsk === "ask" ? (
             <div key="hero" className="animate-rise">
-              <HeroLookPicker avatar={look.avatar} member={account.status === "member"} idPrefix="first-hero" />
+              <HeroLookPicker avatar={look.avatar} member={account.status === "member"} idPrefix="first-hero" onChange={() => setHeroPop((n) => n + 1)} />
               <p className="mt-3 text-meta text-fg-subtle">아지트에서 언제든 바꿀 수 있어</p>
             </div>
           ) : wrapped && heroAsk === "wait" ? null : wrapped ? (
@@ -1317,7 +1320,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               </BlockButton>
             ) : heroAsk === "ask" ? (
               <BlockButton primary onClick={finishHero} className="w-full" faceClassName="py-3.5 text-center">
-                이걸로 할래!
+                이게 나야!
               </BlockButton>
             ) : f.done ? (
               next ? (

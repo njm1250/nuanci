@@ -18,7 +18,7 @@ export function markHeroAsked(value: string) {
   } catch {}
 }
 
-export const HERO_QUESTION = "방금 그거 너였어! 넌 어느 쪽이야?";
+export const HERO_QUESTION = "근데 너 어떻게 생겼더라?";
 
 // 첫 장면 뒤 모습 고르기에서 무대 위쪽(벽 자리)에 띄우는 Mochi의 질문. 동물의 숲 대화창처럼 무대 말풍선과 같은 결로 그린다.
 // 고르는 칸은 아래 패널에 있고, 무대의 캐릭터를 직접 눌러도 고른다
