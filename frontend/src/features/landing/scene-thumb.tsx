@@ -33,11 +33,11 @@ function useNear(ref: React.RefObject<HTMLElement | null>) {
 
 // 장면 카드의 무대 썸네일. 주인공은 아지트에서 고른 모습 그대로 나온다
 // hero를 주면 내가 고른 모습 대신 그 모습으로 그린다(모습 고르기에서 두 모습을 나란히 보여 줄 때)
-export function SceneThumb({ stage, className = "", hero }: { stage?: StageSpec; className?: string; hero?: Hero }) {
+export function SceneThumb({ stage, className = "", hero, hairColor }: { stage?: StageSpec; className?: string; hero?: Hero; hairColor?: string | null }) {
   const look = useHeroLook();
   const wearKey = JSON.stringify(hero ? [] : look.wear);
   const shownHero = hero ?? look.hero;
-  const spec = useMemo(() => (stage ? { ...stage, hero: shownHero, wear: JSON.parse(wearKey) } : null), [stage, shownHero, wearKey]);
+  const spec = useMemo(() => (stage ? { ...stage, hero: shownHero, hairColor: hairColor ?? undefined, wear: JSON.parse(wearKey) } : null), [stage, shownHero, hairColor, wearKey]);
   const box = useRef<HTMLSpanElement>(null);
   const url = useThumb(spec, useNear(box));
   const wall = stage ? SET_WALLS[stage.set][stage.time] : C.paper;

@@ -103,6 +103,8 @@ export const EVENT_LABELS: Record<string, string> = {
   share_link_copied: "장면 링크 복사",
   reward_shown: "보상 확인",
   reward_equipped: "보상 장착",
+  hero_shown: "모습 고르기 봄",
+  hero_picked: "모습 고름",
   test_viewed: "유형 테스트 소개",
   test_started: "유형 테스트 시작",
   test_answered: "테스트 답변",
