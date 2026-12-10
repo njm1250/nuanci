@@ -36,7 +36,7 @@ import { markCleared, useCleared } from "./progress";
 import { upNext, type OrderItem } from "./collections";
 import { nextAskOf } from "./next-ask";
 import { completeRunScene, recordRunPick, RUN_SIZE, runPosition, useRun } from "./run";
-import { RunChip } from "./run-ui";
+import { RunChip, ShareIcon } from "./run-ui";
 import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_PARAM, SHARE_PARAM, takeEntry, track, uuid, visitorId, watchEngagement, type TrackEvent, hasAnswered, markAnswered, onAnswered } from "./track";
 import { FreeLineSlot, type FreeLine } from "./free-line";
 import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } from "./use-scene-flow";
@@ -1205,14 +1205,16 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     ) : (
                                       <span />
                                     )}
-                                    {/* 도장이 찍힌 바로 그 순간이 남에게 보여 주고 싶은 때라, 내 첫 답 카드에 문제 내기를 둔다. 완료 화면까지 가야 보이던 자리를 앞당긴 것 */}
+                                    {/* 도장이 찍힌 바로 그 순간이 남에게 보여 주고 싶은 때라, 내 첫 답 카드에 문제 내기를 둔다.
+                                        웃긴 사고가 난 오답일 때 보내고 싶은 마음이 가장 크므로 그때만 진한 글자와 공유 표시로 올린다. 정답일 때는 옅게 둔다 */}
                                     {cardRevealed && !later && !preview && c.id === pickedId && (
                                       <button
                                         type="button"
                                         onClick={() => share("card")}
-                                        className="-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 text-meta text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
+                                        className={`-mx-1 flex min-h-11 animate-fade items-center gap-1.5 whitespace-nowrap px-1 hover:underline hover:underline-offset-4 ${c.verdict === "good" ? "text-meta text-ink-muted hover:text-ink" : "font-label text-ui font-semibold text-ink"}`}
                                       >
                                         {shareState === "copied" ? "복사됨" : shareState === "failed" ? "복사 실패" : replying ? "친구에게 답장하기" : "친구에게 문제 내기"}
+                                        {c.verdict !== "good" && shareState === "idle" && <ShareIcon />}
                                       </button>
                                     )}
                                   </span>
