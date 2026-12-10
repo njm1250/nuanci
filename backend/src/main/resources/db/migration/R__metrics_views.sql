@@ -13,7 +13,8 @@ join scene_version v on v.scene_id = s.id and v.version = s.current_version
 cross join (values ('base'), ('followUp')) st(step)
 cross join lateral json_array_elements(coalesce((v.content->st.step->'choices')::json, '[]'::json)) with ordinality c(value, ordinality);
 
--- 방문자 한 사람 한 줄. counted가 참인 사람만 지표에 넣는다: 내부 방문, 봇, 출시 전 안드로이드 앱 방문을 뺀다
+-- 방문자 한 사람 한 줄. counted가 참인 사람만 지표에 넣는다: 내부 방문, 봇, 출시 전 안드로이드 앱 방문을 뺀다.
+-- 앱 비공개 테스트 기기는 2026-12-10 22:30(한국)까지만 들어왔다. 그 뒤에 처음 온 앱 방문자는 실제 사용자로 센다
 create view metrics.visitor as
 with first_seen as (select visitor_id, min(created_at) t0 from scene_event group by 1)
 select f.visitor_id,
@@ -38,7 +39,7 @@ select f.visitor_id,
   (i.visitor_id is not null) is_internal,
   (c.client = 'bot') is_bot,
   (s.source = 'android_app') is_android_app,
-  (i.visitor_id is null and coalesce(c.client, '') <> 'bot' and coalesce(s.source, '') <> 'android_app') counted
+  (i.visitor_id is null and coalesce(c.client, '') <> 'bot' and not coalesce(s.source = 'android_app' and f.t0 < timestamptz '2026-12-10 22:30:00+09', false)) counted
 from first_seen f
 left join visitor_source s using (visitor_id)
 left join visitor_client c using (visitor_id)
