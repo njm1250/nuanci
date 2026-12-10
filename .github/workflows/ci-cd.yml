@@ -2,10 +2,14 @@
 # FE만 바꾼 배포는 BE 테스트와 BE 이미지 빌드를 건너뛰어 빨라진다
 name: CI/CD
 
+# develop → main 배포 PR은 열리자마자 flow.sh release가 main을 develop으로 옮겨 닫는다.
+# 그 PR에 검사를 돌리면 잡을 만들기 전에 PR이 닫혀 잡 0개로 실패하고, 같은 커밋은 develop 푸시 검사가 이미 돌았다.
+# 그래서 PR 검사는 develop으로 가는 PR에만 돌리고, main으로 가는 핫픽스는 브랜치 푸시로 검사한다
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'hotfix/**']
   pull_request:
+    branches: [develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,8 +36,9 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
-          # 기본 브랜치가 develop이라, 푸시는 기본 브랜치가 아니라 직전 커밋과 비교해야 바뀐 쪽을 알 수 있다
-          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          # 기본 브랜치가 develop이라, 푸시는 기본 브랜치가 아니라 직전 커밋과 비교해야 바뀐 쪽을 알 수 있다.
+          # 핫픽스 브랜치는 첫 푸시에 직전 커밋이 없으므로 main과 비교한다
+          base: ${{ github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/hotfix/') && 'main' || github.event.before) || '' }}
           filters: |
             backend:
               - 'backend/**'
