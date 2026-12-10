@@ -14,12 +14,17 @@ cross join (values ('base'), ('followUp')) st(step)
 cross join lateral json_array_elements(coalesce((v.content->st.step->'choices')::json, '[]'::json)) with ordinality c(value, ordinality);
 
 -- 방문자 한 사람 한 줄. counted가 참인 사람만 지표에 넣는다: 내부 방문, 봇, 출시 전 안드로이드 앱 방문을 뺀다.
--- 앱 비공개 테스트 기기는 2026-12-10 22:30(한국)까지만 들어왔다. 그 뒤에 처음 온 앱 방문자는 실제 사용자로 센다
+-- 앱 비공개 테스트 기기는 2026-12-10 22:30(한국)까지만 들어왔다. 그 뒤에 처음 온 앱 방문자는 실제 사용자로 센다.
+-- learn은 처음 들어온 판이다(en 원래 판, ko 외국인용 한국어판)
 create view metrics.visitor as
-with first_seen as (select visitor_id, min(created_at) t0 from scene_event group by 1)
+with first_seen as (
+  select distinct on (visitor_id) visitor_id, created_at t0, coalesce(learn, 'en') learn
+  from scene_event order by visitor_id, created_at, id
+)
 select f.visitor_id,
   (f.t0 at time zone 'Asia/Seoul') first_ts,
   (f.t0 at time zone 'Asia/Seoul')::date first_day,
+  f.learn,
   case
     when s.source ilike '%geeknews%' or s.referrer ilike '%hada%' then '긱뉴스'
     when s.source = 'android_app' then '안드로이드 앱'
@@ -45,8 +50,9 @@ left join visitor_source s using (visitor_id)
 left join visitor_client c using (visitor_id)
 left join internal_visitor i using (visitor_id);
 
--- 이벤트 한 건 한 줄(지표에 넣는 방문자만). 방문자 속성과 보기 문장·판정을 붙여 둔다
-create view metrics.event as
+-- 이벤트 한 건 한 줄(지표에 넣는 방문자만, 두 판 모두). 방문자 속성과 보기 문장·판정을 붙여 둔다.
+-- learn은 그 이벤트가 난 판이다: en은 한국어 화면으로 영어를 배우는 원래 판, ko는 영어 화면으로 한국어를 배우는 외국인용 판
+create view metrics.event_all as
 select e.id, e.type, e.scene_id, e.step, e.choice_id, e.entry, e.visitor_id, e.attempt_id,
   (e.created_at at time zone 'Asia/Seoul') ts,
   (e.created_at at time zone 'Asia/Seoul')::date "day",
@@ -54,11 +60,18 @@ select e.id, e.type, e.scene_id, e.step, e.choice_id, e.entry, e.visitor_id, e.a
   v.channel, v.os, v.device,
   sc.title scene_title, sc.number scene_number, (e.scene_id like 'dev-%') is_dev_pack,
   ch.line choice_line, ch.verdict choice_verdict,
-  case ch.verdict when 'good' then '통함' when 'meh' then '애매함' when 'bad' then '다르게 들림' end verdict_label
+  case ch.verdict when 'good' then '통함' when 'meh' then '애매함' when 'bad' then '다르게 들림' end verdict_label,
+  coalesce(e.learn, 'en') learn
 from scene_event e
 join metrics.visitor v on v.visitor_id = e.visitor_id and v.counted
 left join scene sc on sc.id = e.scene_id
 left join metrics.choice ch on ch.scene_id = e.scene_id and ch.step = e.step and ch.choice_id = e.choice_id;
+
+-- 원래 판의 이벤트. 아래 지표와 어드민 보드는 모두 이것으로 센다. 한국어판이 섞이면 실험 묶음과 전환율이 흔들린다
+create view metrics.event as select * from metrics.event_all where learn = 'en';
+
+-- 외국인용 한국어판의 이벤트. 원래 판과 따로 본다
+create view metrics.ko_event as select * from metrics.event_all where learn = 'ko';
 
 -- 방문자의 하루 한 줄: 그날 어디까지 갔나. 떠난 기록(page_left)만 있는 날은 방문으로 치지 않는다(탭을 다음 날 닫으면 생긴다)
 create view metrics.visitor_day as
@@ -121,8 +134,8 @@ union all
 select (v.created_at at time zone 'Asia/Seoul')::date, 'scene', '장면 저장 ' || count(*) || '건'
 from scene_version v group by 1
 union all
-select v.first_day, 'inflow', v.channel || ' 유입 ' || count(*) || '명'
-from metrics.visitor v where v.counted and v.channel <> '기록 없음' group by v.first_day, v.channel having count(*) >= 5;
+select v.first_day, 'inflow', v.channel || case when v.learn = 'ko' then '(한국어판)' else '' end || ' 유입 ' || count(*) || '명'
+from metrics.visitor v where v.counted and v.channel <> '기록 없음' group by v.first_day, v.channel, v.learn having count(*) >= 5;
 
 grant usage on schema metrics to nuanci_query_reader;
 grant select on all tables in schema metrics to nuanci_query_reader;

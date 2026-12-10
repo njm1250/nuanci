@@ -54,10 +54,15 @@ export const TRAP_LABELS: Record<Trap, string> = {
   culture: "문화 차이",
 };
 
+// 장면이 가르치는 말. en은 한국어 화면으로 영어를 배우는 원래 판, ko는 영어 화면으로 한국어를 배우는 외국인용 판이다
+export type Learn = "en" | "ko";
+
 export type Choice = {
   id: string;
   line: string;
   meaning: string;
+  // 한국어판에서 한국어 대사의 로마자 표기. 한글을 막 뗀 사람이 소리를 따라오게 한다
+  roman?: string;
   verdict: Verdict;
   trap?: Trap;
   reaction: string;
@@ -80,12 +85,15 @@ export type Choice = {
 
 // 질문 전에 저절로 흘러가는 대사 한 줄. 기본 상황에서는 빌드업, 만약에 상황에서는 앞 장면과 잇는 대사다.
 // 말하는 사람의 동작·소품을 붙일 수 있고, flags는 그 줄부터 이 상황이 끝날 때까지 무대에 남는다(냉장고가 비어 있음 등)
-export type Beat = { who: "partner" | "me" | "mochi"; line: string; meaning: string; motion?: Motion; prop?: PropId; flags?: string[] };
+export type Beat = { who: "partner" | "me" | "mochi"; line: string; meaning: string; roman?: string; motion?: Motion; prop?: PropId; flags?: string[] };
 
 export type Situation = {
   context: string;
   intent: string;
   partnerLine: string;
+  // 한국어판에서 상대 말의 영어 뜻과 로마자. 원래 판은 상대 말을 영어 그대로 알아듣게 둔다
+  partnerMeaning?: string;
+  partnerRoman?: string;
   partnerIdle: { expression: Expression; motion: Motion; prop?: PropId };
   meIdle?: { motion: Motion; prop?: PropId };
   choices: Choice[];
@@ -100,6 +108,7 @@ export type Ending = {
   who: "partner" | "mochi";
   line: string;
   meaning: string;
+  roman?: string;
   motion?: Motion;
 };
 
@@ -107,6 +116,8 @@ export type Scene = {
   id: string;
   version: number;
   number: number;
+  // 없으면 원래 판(en)
+  learn?: Learn;
   title: string;
   relation: string;
   place: string;

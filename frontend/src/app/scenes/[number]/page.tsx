@@ -13,13 +13,14 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/scenes/[number]">): Promise<Metadata> {
   const scene = await getSceneByNumber((await params).number);
   if (!scene) return { title: "nuanci" };
-  const description = `너라면 영어로 뭐라고 할래? ${scene.base.intent}`;
+  const description = scene.learn === "ko" ? `How would you say “${scene.base.intent}” in Korean? See how it sounds to a Korean.` : `너라면 영어로 뭐라고 할래? ${scene.base.intent}`;
   return { title: `${scene.title} · nuanci`, description, alternates: { canonical: `/scenes/${scene.number}` }, openGraph: { url: `/scenes/${scene.number}`, title: `${scene.title} · nuanci`, description } };
 }
 
 // 검색 엔진이 이 주소를 "영어 표현을 배우는 무료 상호작용 학습 자료"로 알아보게 한다. 정답 표현은 장면 안에서만 알 수 있게 넣지 않는다
 function sceneLd(scene: Scene) {
   const url = `${SITE_URL}/scenes/${scene.number}`;
+  const korean = scene.learn === "ko";
   return [
     {
       "@context": "https://schema.org",
@@ -27,11 +28,11 @@ function sceneLd(scene: Scene) {
       name: scene.title,
       description: `${scene.base.context} ${scene.base.intent}`,
       url,
-      inLanguage: ["ko", "en"],
+      inLanguage: korean ? ["en", "ko"] : ["ko", "en"],
       learningResourceType: "interactive dialogue",
       educationalUse: "practice",
       isAccessibleForFree: true,
-      about: { "@type": "Thing", name: "영어 회화 뉘앙스" },
+      about: { "@type": "Thing", name: korean ? "Korean conversation nuance" : "영어 회화 뉘앙스" },
       provider: { "@type": "Organization", name: "nuanci", url: SITE_URL },
     },
     {
@@ -39,7 +40,7 @@ function sceneLd(scene: Scene) {
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "nuanci", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "전체 장면", item: `${SITE_URL}/scenes` },
+        korean ? { "@type": "ListItem", position: 2, name: "Learn Korean", item: `${SITE_URL}/korean` } : { "@type": "ListItem", position: 2, name: "전체 장면", item: `${SITE_URL}/scenes` },
         { "@type": "ListItem", position: 3, name: scene.title, item: url },
       ],
     },

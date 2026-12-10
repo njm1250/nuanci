@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const scenes = await getScenes();
   const learn = await getLearnEntries();
   const paths = [
-    ...["", "/scenes", "/learn", "/expressions", "/test", "/privacy", "/terms"],
+    ...["", "/korean", "/scenes", "/learn", "/expressions", "/test", "/privacy", "/terms"],
     ...TYPE_IDS.map((type) => `/test/r/${type}`),
     ...scenes.map((scene) => `/scenes/${scene.number}`),
     ...learn.map((e) => `/learn/${e.slug}`),

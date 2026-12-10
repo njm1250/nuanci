@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/features/site/site-header";
+import { LangSwitch } from "@/features/lang/lang-switch";
 import { StreakChip } from "@/features/streak/streak-chip";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/features/site/metadata";
 import { Panel } from "@/features/scene/block-ui";
@@ -53,10 +54,15 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }} />
       <SiteHeader
         left={
-          // 테스트 입구는 머리줄에 작게 둔다. 첫 화면에서 첫 장면 버튼과 시선을 나눠 갖지 않게 한다
-          FEATURES.typetest && <Link href="/test" className="flex h-11 items-center truncate font-label text-ui text-fg-muted hover:text-fg">
-            유형 테스트
-          </Link>
+          // 테스트 입구는 머리줄에 작게 둔다. 첫 화면에서 첫 장면 버튼과 시선을 나눠 갖지 않게 한다.
+          // 테스트를 닫아 둔 동안 그 자리에 외국인용 한국어판으로 가는 "English"를 둔다. 잘못 들어온 외국인이 첫 화면에서 바로 찾게 한다
+          FEATURES.typetest ? (
+            <Link href="/test" className="flex h-11 items-center truncate font-label text-ui text-fg-muted hover:text-fg">
+              유형 테스트
+            </Link>
+          ) : (
+            <LangSwitch ui="ko" />
+          )
         }
         right={FEATURES.streak && <StreakChip />}
         below={<BandLights slugs={featured} />}

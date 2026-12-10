@@ -27,6 +27,8 @@ import { FEATURE_LIST, type OrderItem } from "./collections";
 import { useCleared } from "./progress";
 import { useSeason } from "@/features/season/season";
 import { CoverSnow } from "@/features/season/season-decor";
+import { useCopy, useLearn } from "@/features/lang/lang";
+import { spoken } from "@/features/collection/pairs";
 
 // 다음 장면 예고. 완료 화면 끝에 올라와 장면 사이에 홈 화면 없이 다음 장면으로 이어진다
 export type NextAsk = { number: number; title: string; place: string; stage?: StageSpec; partnerName: string; partnerLine: string };
@@ -139,6 +141,9 @@ export function WrapUp({
   streakAt?: number;
   rewardAt: number;
 }) {
+  const t = useCopy();
+  // 한국어판은 표현 모음·말투 기록·친구 문제·문의 창이 아직 한국어 화면에만 있어서 감춘다. 장면과 정리, 다음 장면만 잇는다
+  const korean = useLearn() === "ko";
   const { pairs } = bookEntry(scene, pickedIds);
   const run = useRun();
   const runDone = runOn && runDoneAt(run, scene.id);
@@ -188,7 +193,7 @@ export function WrapUp({
       <section aria-label="오늘의 발견">
         <div className="flex items-end gap-2.5">
           <Mascot scale={2} className="shrink-0" />
-          <p className="pb-0.5 font-label text-ui text-fg">{scene.title}에서 건진 말</p>
+          <p className="pb-0.5 font-label text-ui text-fg">{t.pickedUp(scene.title)}</p>
         </div>
         <div className="blk-frame mt-2.5">
           <div className="blk bg-card-raised px-4 py-4 text-ink">
@@ -198,23 +203,33 @@ export function WrapUp({
                 <li key={p.right}>
                   <p className="font-line text-say leading-snug">{p.right}</p>
                   <p className="mt-0.5 text-meta leading-snug text-ink-subtle">
-                    {whenSaying(p.intent)} <s className="decoration-rust decoration-2">{p.wrong}</s> 말고
+                    {korean ? (
+                      <>
+                        for “{spoken(p.intent)}”, not <s className="decoration-rust decoration-2">{p.wrong}</s>
+                      </>
+                    ) : (
+                      <>
+                        {whenSaying(p.intent)} <s className="decoration-rust decoration-2">{p.wrong}</s> 말고
+                      </>
+                    )}
                   </p>
                 </li>
               ))}
             </ul>
-            <Link href="/expressions" className="-mx-1 mt-2 flex min-h-11 items-center gap-2 px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink">
-              표현 모음에 담았어요
-            </Link>
+            {!korean && (
+              <Link href="/expressions" className="-mx-1 mt-2 flex min-h-11 items-center gap-2 px-1 text-meta text-ink-subtle underline decoration-line underline-offset-4 hover:text-ink">
+                표현 모음에 담았어요
+              </Link>
+            )}
           </div>
         </div>
       </section>
 
       {/* 다음 장면 예고. Mochi를 중복으로 띄우지 않고 깔끔한 예고 카드로 잇는다 */}
       {nextAsk && !askShown ? (
-        <button type="button" onClick={() => setAskShown(true)} aria-label="다음 장면 보기" className="mt-5 block w-full text-left">
+        <button type="button" onClick={() => setAskShown(true)} aria-label={t.nextSceneOpen} className="mt-5 block w-full text-left">
           <span className="flex items-center gap-2 text-note text-fg-subtle">
-            다음 장면
+            {t.nextScene}
             {!runDone && <WaitDots reduced={reduced} />}
           </span>
           <span aria-hidden className="mt-2 flex gap-3 border-2 border-line bg-surface/60 p-2.5">
@@ -226,8 +241,8 @@ export function WrapUp({
           </span>
         </button>
       ) : nextAsk ? (
-        <section aria-label="다음 장면" className="mt-5 animate-fade">
-          <p className="text-note text-fg-subtle">다음 장면</p>
+        <section aria-label={t.nextScene} className="mt-5 animate-fade">
+          <p className="text-note text-fg-subtle">{t.nextScene}</p>
           <EntryLink href={`/scenes/${nextAsk.number}`} entry="next" onClick={onNext} className="blk-btn mt-2 block">
             <span className="blk flex gap-3 bg-card-raised p-2.5 text-ink">
               <SceneThumb stage={nextAsk.stage} className="aspect-[4/3] w-24 shrink-0 border-2 border-line" />
@@ -249,12 +264,12 @@ export function WrapUp({
       ) : null}
 
       {/* 알림 제안은 한 판(3장면)을 끝냈거나 단독 장면일 때만 띄워 1·2화 사이의 흐름을 끊지 않는다 */}
-      {nextAsk && askShown && (!runOn || runDone) && onPushShown && onPushSubscribed && (
+      {nextAsk && askShown && (!runOn || runDone) && !korean && onPushShown && onPushSubscribed && (
         <PushOffer partnerName={nextAsk.partnerName} onShown={onPushShown} onSubscribed={onPushSubscribed} />
       )}
 
       {/* 방금 고른 답까지 반영한 "내 영어 말투" 한 줄. 판으로 세는 장면에서는 결과 장이 이 자리를 맡아서, 판이 끝나기 전에 미리 보여 주지 않는다 */}
-      {!runOn && <Link href="/me" className="-mx-1 mt-3 flex min-h-11 items-center justify-between gap-3 px-1 hover:text-fg">
+      {!runOn && !korean && <Link href="/me" className="-mx-1 mt-3 flex min-h-11 items-center justify-between gap-3 px-1 hover:text-fg">
         <span className="min-w-0">
           <span className="block text-meta text-fg-subtle">{pack ? "내 리뷰 말투" : "내 영어 말투"}</span>
           <span className={`block text-ui ${voice.answered >= VOICE_MIN ? "font-bold text-fg" : "text-fg-muted"}`}>{voice.headline}</span>
@@ -270,7 +285,7 @@ export function WrapUp({
         </div>
       )}
 
-      {!runDone && <div className="blk mt-5 flex items-center gap-3 bg-surface-strong px-4 py-3">
+      {!runDone && !korean && <div className="blk mt-5 flex items-center gap-3 bg-surface-strong px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="font-label text-ui text-fg">{replying ? "친구에게 내 답 보여 주기" : "친구는 뭐라고 할까?"}</p>
           <p className="text-note text-fg-subtle">{replying ? "친구가 열면 내 첫 답과 비교해요" : "친구가 고르면 내 첫 답이 공개돼요"}</p>
@@ -284,12 +299,14 @@ export function WrapUp({
         <span className="-scale-x-100">
           <Arrow />
         </span>
-        다른 말 다시 보기
+        {t.backToLines}
       </button>
       {/* 판정이나 영어가 이상하면 그 장면에서 바로 알린다. 문의 창이 보던 장면 주소를 함께 보낸다 */}
-      <button type="button" onClick={() => openInquiry("scene")} className="-mx-1 flex min-h-11 items-center px-1 text-note text-fg-subtle underline underline-offset-4 hover:text-fg">
-        이 장면의 영어가 이상해요
-      </button>
+      {!korean && (
+        <button type="button" onClick={() => openInquiry("scene")} className="-mx-1 flex min-h-11 items-center px-1 text-note text-fg-subtle underline underline-offset-4 hover:text-fg">
+          이 장면의 영어가 이상해요
+        </button>
+      )}
       {inquiry}
     </div>
   );
