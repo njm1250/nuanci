@@ -17,15 +17,25 @@ export function TrapChip({ choice }: { choice: Choice }) {
   return <span className="shrink-0 border-2 border-current px-1 py-0.5 font-label-strong text-meta leading-none opacity-80">{choice.trap ? t.traps[choice.trap] : t.natural}</span>;
 }
 
-// 한국어판 대사 아래에 붙는 읽기 도움: 로마자, 그 아래 영어 뜻. 원래 판은 로마자가 없어 뜻만 붙는다
-export function LineAids({ roman, meaning, className = "mt-0.5" }: { roman?: string; meaning?: string; className?: string }) {
-  if (!roman && !meaning) return null;
+// 로마자는 소리 표기라 끝의 문장부호가 뜻을 더하지 않는다. 한글 줄에 이미 있으니 뺀다
+export const plainRoman = (roman: string) => roman.replace(/[\s.!?…,~]+$/u, "");
+
+// 한국어판 대사 아래의 읽기 도움. 로마자는 한글 바로 밑에 붙여(2px) 한 덩어리로 읽히게 하고, 영어 뜻은 한 칸 띄워(8px) 따로 묶는다.
+// 로마자는 12px 라틴 소문자라 자간을 살짝 벌린다. 영어 뜻은 번역이라는 게 보이게 따옴표로 감싼다
+export function LineAids({ roman, meaning }: { roman?: string; meaning?: string }) {
   return (
-    <span className={`block ${className}`}>
-      {roman && <span className="block text-meta leading-snug text-ink-subtle">{roman}</span>}
-      {meaning && <span className="block text-ui leading-snug text-ink-subtle">{meaning}</span>}
-    </span>
+    <>
+      {roman && <span className="mt-0.5 block text-meta leading-tight tracking-wide text-ink-muted">{plainRoman(roman)}</span>}
+      {meaning && <span className="mt-2 block text-ui leading-snug text-ink-muted">“{meaning}”</span>}
+    </>
   );
+}
+
+// 결과 카드에서 보기 아래 뜻. 원래 판은 한국어 뜻 한 줄. 한국어판은 로마자만 둔다:
+// 세 보기의 영어 뜻은 하고 싶은 말과 같아서, 바로 아래 "You meant" 줄과 같은 말이 두 번 나온다
+function ChoiceAids({ choice }: { choice: Choice }) {
+  if (choice.roman) return <LineAids roman={choice.roman} />;
+  return choice.meaning ? <span className="mt-0.5 block text-ui text-ink-subtle">{choice.meaning}</span> : null;
 }
 
 // 상대 반응 위로 튀어나오는 만화 효과음 글자
@@ -197,7 +207,7 @@ export function ResultBody({
           <Num n={n} dark />
           <span className="min-w-0 flex-1">
             <span className="block font-line text-say leading-snug">{choice.line}</span>
-            {showMeaning && <LineAids roman={choice.roman} meaning={choice.meaning} />}
+            {showMeaning && <ChoiceAids choice={choice} />}
           </span>
           {showTrap && <TrapChip choice={choice} />}
           {!waiting && (
@@ -239,7 +249,7 @@ export function ResultBody({
         <span className="flex items-start justify-between gap-2">
           <span className="min-w-0 flex-1">
             <span className="block font-line text-say leading-snug">{choice.line}</span>
-            {showMeaning && <LineAids roman={choice.roman} meaning={choice.meaning} />}
+            {showMeaning && <ChoiceAids choice={choice} />}
           </span>
           {showTrap && (
             <span className="shrink-0 pt-1">

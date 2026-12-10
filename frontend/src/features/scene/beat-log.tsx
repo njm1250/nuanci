@@ -5,6 +5,7 @@ import { Expand, SpeakerTag } from "./block-ui";
 import { type Beat } from "./types";
 import { Caret } from "./scene-parts";
 import { useCopy } from "@/features/lang/lang";
+import { plainRoman } from "./scene-parts";
 
 // 대사 한 줄을 보여주는 시간. 영어가 익숙하지 않은 사람도 대사와 번역을 함께 읽을 수 있게 3.2~6.5초를 두고, 다 읽었으면 눌러서 바로 넘긴다
 export const beatMs = (b: Beat) => Math.min(6500, Math.max(3200, 2200 + Math.max(b.line.length * 60, b.meaning.length * 70)));
@@ -36,8 +37,8 @@ export function BeatLog({ beats, partnerName, translate }: { beats: Beat[]; part
               <p className="min-w-0">
                 <span className="block font-line text-say leading-snug text-fg">{b.line}</span>
                 {/* 한국어판 대사는 로마자를 뜻과 함께 켜고 끈다 */}
-                {translate && b.roman && <span className="mt-0.5 block text-meta leading-snug text-fg-subtle">{b.roman}</span>}
-                {translate && <span className="mt-0.5 block text-note leading-snug text-fg-muted">{b.meaning}</span>}
+                {translate && b.roman && <span className="mt-0.5 block text-meta leading-tight tracking-wide text-fg-muted">{plainRoman(b.roman)}</span>}
+                {translate && <span className={`${b.roman ? "mt-1.5" : "mt-0.5"} block text-note leading-snug text-fg-muted`}>{b.meaning}</span>}
               </p>
             )}
           </div>

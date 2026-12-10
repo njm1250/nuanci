@@ -92,7 +92,12 @@ export async function getReel(): Promise<ReelBeat[]> {
 
 // 장면 주소를 미리 만들 때와 사이트맵은 두 판을 모두 쓴다
 export async function getScenes(): Promise<SceneSummary[]> {
-  return (await allEntries()).map(({ id, number, title, version }) => ({ id, number, title, version }));
+  return (await allEntries()).map(({ id, number, title, version, learn }) => ({ id, number, title, version, learn }));
+}
+
+// 장면 주소를 미리 만들 번호. 판마다 자기 주소에서만 만든다(/scenes/n, /en/scenes/n)
+export async function getSceneParams(learn: Learn) {
+  return (await allEntries()).filter((s) => (s.learn ?? "en") === learn).map((s) => ({ number: String(s.number) }));
 }
 
 export async function getScene(id: string): Promise<Scene | null> {

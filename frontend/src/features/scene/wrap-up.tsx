@@ -29,6 +29,7 @@ import { useSeason } from "@/features/season/season";
 import { CoverSnow } from "@/features/season/season-decor";
 import { useCopy, useLearn } from "@/features/lang/lang";
 import { spoken } from "@/features/collection/pairs";
+import { scenePath } from "@/features/lang/paths";
 
 // 다음 장면 예고. 완료 화면 끝에 올라와 장면 사이에 홈 화면 없이 다음 장면으로 이어진다
 export type NextAsk = { number: number; title: string; place: string; stage?: StageSpec; partnerName: string; partnerLine: string };
@@ -143,7 +144,8 @@ export function WrapUp({
 }) {
   const t = useCopy();
   // 한국어판은 표현 모음·말투 기록·친구 문제·문의 창이 아직 한국어 화면에만 있어서 감춘다. 장면과 정리, 다음 장면만 잇는다
-  const korean = useLearn() === "ko";
+  const learn = useLearn();
+  const korean = learn === "ko";
   const { pairs } = bookEntry(scene, pickedIds);
   const run = useRun();
   const runDone = runOn && runDoneAt(run, scene.id);
@@ -243,7 +245,7 @@ export function WrapUp({
       ) : nextAsk ? (
         <section aria-label={t.nextScene} className="mt-5 animate-fade">
           <p className="text-note text-fg-subtle">{t.nextScene}</p>
-          <EntryLink href={`/scenes/${nextAsk.number}`} entry="next" onClick={onNext} className="blk-btn mt-2 block">
+          <EntryLink href={scenePath(nextAsk.number, learn)} entry="next" onClick={onNext} className="blk-btn mt-2 block">
             <span className="blk flex gap-3 bg-card-raised p-2.5 text-ink">
               <SceneThumb stage={nextAsk.stage} className="aspect-[4/3] w-24 shrink-0 border-2 border-line" />
               <span className="min-w-0 flex-1">

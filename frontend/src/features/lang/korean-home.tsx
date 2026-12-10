@@ -9,6 +9,7 @@ import { MapPin } from "@/features/site/map-pin";
 import { SiteHeader } from "@/features/site/site-header";
 import type { StageSpec } from "@/features/stage/types";
 import { LangSwitch } from "./lang-switch";
+import { scenePath } from "./paths";
 
 export type KoreanShelf = { id: string; number: number; title: string; place: string; stage?: StageSpec; partnerName?: string; partnerLine?: string }[];
 
@@ -23,20 +24,20 @@ export function KoreanHome({ scenes }: { scenes: KoreanShelf }) {
   const next = scenes.find((s) => !cleared.includes(s.id)) ?? scenes[0];
   return (
     <div className="flex min-h-dvh flex-col bg-page text-fg break-keep">
-      <SiteHeader left={<LangSwitch ui="en" />} logoHref="/korean" menu={false} />
+      <SiteHeader left={<LangSwitch ui="en" />} logoHref="/en" menu={false} />
       <main className="mx-auto w-full max-w-[1080px] px-4 pb-12 pt-5 md:px-8 md:pt-10">
         <h1 className="poster-rise poster-h1 font-poster">How does my Korean sound?</h1>
         <p className="mt-2 text-title font-label text-fg-muted">Say it in a scene. See how a Korean hears it.</p>
         {next ? (
           <>
             {/* 버튼은 기능이 아니라 그 장면에서 할 행동을 말한다(원래 판의 "엄마 말에 답하기"와 같은 규칙) */}
-            <BlockLink href={`/scenes/${next.number}`} entry="home" primary className="mt-6 md:max-w-sm">
+            <BlockLink href={scenePath(next.number, "ko")} entry="home" primary className="mt-6 md:max-w-sm">
               {next.partnerName ? `Reply to ${next.partnerName}` : "Play the first scene"}
             </BlockLink>
             <ul className="mt-8 grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {scenes.map((s) => (
                 <li key={s.id}>
-                  <EntryLink href={`/scenes/${s.number}`} entry="home" className="blk-btn block">
+                  <EntryLink href={scenePath(s.number, "ko")} entry="home" className="blk-btn block">
                     <span className="blk flex gap-3 bg-card-raised p-2.5 text-ink">
                       <SceneThumb stage={s.stage} className="aspect-[4/3] w-24 shrink-0 border-2 border-line" />
                       <span className="min-w-0 flex-1">

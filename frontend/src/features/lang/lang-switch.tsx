@@ -7,7 +7,7 @@ export function LangSwitch({ ui }: { ui: Ui }) {
   const toEnglish = ui === "ko";
   return (
     <Link
-      href={toEnglish ? "/korean" : "/"}
+      href={toEnglish ? "/en" : "/"}
       lang={toEnglish ? "en" : "ko"}
       aria-label={toEnglish ? "Learn Korean, in English" : "한국어로 영어 배우기"}
       className="flex h-11 items-center truncate font-label text-ui text-fg-muted hover:text-fg"

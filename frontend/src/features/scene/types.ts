@@ -140,4 +140,5 @@ export type SceneSummary = {
   number: number;
   title: string;
   version: number;
+  learn?: Learn;
 };

@@ -268,6 +268,14 @@ body {
 .font-label-strong {
   font-weight: 800;
 }
+/* 외국인용 한국어판(영어 화면). 한글 본문용으로 좁힌 자간을 라틴 글자에서는 풀어 준다.
+   대사 글꼴(font-line)은 손글씨 글꼴에 한글이 없어 본문 글꼴로 대신 나오므로, 한글 대사가 설명 글보다 앞서 읽히게 한 단계 굵게 둔다 */
+[lang="en"] {
+  letter-spacing: 0;
+}
+[lang="en"] .font-line {
+  font-weight: 500;
+}
 /* 검수 화면의 표시. 로고는 site/logo.ts의 도트 그림이라 글꼴을 쓰지 않는다 */
 .logo {
   padding: 2px 8px;

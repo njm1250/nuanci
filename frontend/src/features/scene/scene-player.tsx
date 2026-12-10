@@ -32,6 +32,7 @@ import { loadVoiceScene, primeAudio, sfx, voiceMs } from "./sfx";
 import { toggleKoreanAids, useKoreanAidsOn, useTranslationOn } from "./translation";
 import { useCopy, useLearn } from "@/features/lang/lang";
 import { introOf } from "@/features/lang/intent";
+import { homePath, scenePath } from "@/features/lang/paths";
 import { type Beat, type Choice, type Expression, type Scene } from "./types";
 import { heardAs, Num, StakesNote, VERDICTS } from "./verdict";
 import { IMPACT, SAD } from "@/features/stage/reaction-fx";
@@ -270,7 +271,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const firstBase = scene.base.choices.find((c) => c.id === f.picked.base);
   const replying = friendId !== null;
   const { state: shareState, share } = useShare(
-    `/scenes/${scene.number}?${SHARE_PARAM}=${rewards?.shareCode ?? 1}${firstBase ? `&${FRIEND_PARAM}=${encodeURIComponent(firstBase.id)}` : ""}${replying ? `&${REPLY_PARAM}=1` : ""}`,
+    `${scenePath(scene.number, learn)}?${SHARE_PARAM}=${rewards?.shareCode ?? 1}${firstBase ? `&${FRIEND_PARAM}=${encodeURIComponent(firstBase.id)}` : ""}${replying ? `&${REPLY_PARAM}=1` : ""}`,
     replying ? replyMessage(scene, firstBase, scene.base.choices.find((c) => c.id === friendId)) : shareMessage(scene, firstBase),
     (from) => send({ type: replying ? "reply_link_copied" : "share_link_copied", choiceId: firstBase?.id, ...(from === "card" ? { step: "base" as const } : {}) }),
   );
@@ -832,7 +833,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               <span className="logo">검수</span>
             </Link>
           ) : (
-            <LogoLink href={korean ? "/korean" : "/"} className="-ml-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
+            <LogoLink href={homePath(learn)} className="-ml-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
               <span aria-hidden className="block h-7 w-[26px] [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: logoSvg() }} />
               {/* 폰에서는 글자 로고를 빼고 마크만 둔다. 뜻 보기 버튼까지 서면 장면 제목이 "유튜브 …"로 잘려 무슨 장면인지 안 보였다 */}
               <span aria-hidden className="block h-[22px] w-[89px] max-md:hidden [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: wordmarkSvg() }} />
@@ -1187,8 +1188,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                             <span className="min-w-0 flex-1">
                               <span className="block font-line text-say leading-snug">{c.line}</span>
                               {/* 고르기 전에는 보기의 뜻을 띄우지 않는다. 판단할 문장의 뜻이 곧 답의 힌트라서다. 뜻 스위치는 상대 대사만 연다.
-                                  한국어판은 세 보기의 영어 뜻이 같아서(같은 마음을 다르게 말한 것) 뜻이 힌트가 되지 않는다. 로마자와 함께 읽기 도움으로 붙인다 */}
-                              {korean && koreanAids && <LineAids roman={c.roman} meaning={c.meaning} />}
+                                  한국어판은 세 보기의 영어 뜻이 모두 하고 싶은 말과 같아서 보기마다 되풀이하지 않는다(Mochi 질문에 한 번 있다).
+                                  보기 칸에는 소리를 따라갈 로마자만 붙여, 작은 폰에서도 보기 셋이 한 화면에 들어오게 한다 */}
+                              {korean && koreanAids && <LineAids roman={c.roman} />}
                             </span>
                             {preview && (
                               <span className="text-ink-subtle">
@@ -1340,11 +1342,11 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               </BlockButton>
             ) : f.done ? (
               next ? (
-                <BlockLink href={`/scenes/${next.number}`} entry="next" primary reading onClick={goNext}>
+                <BlockLink href={scenePath(next.number, learn)} entry="next" primary reading onClick={goNext}>
                   {teaser ?? t.nextScene}
                 </BlockLink>
               ) : (
-                <BlockLink href={korean ? "/korean" : "/"} primary onClick={holdForEnding}>
+                <BlockLink href={homePath(learn)} primary onClick={holdForEnding}>
                   {t.playedAll}
                 </BlockLink>
               )

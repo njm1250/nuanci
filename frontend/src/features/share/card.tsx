@@ -218,10 +218,11 @@ export function devCard() {
   );
 }
 
-type SceneCard = { number: number; title: string; partnerName: string; partnerLine: string; intent: string };
+type SceneCard = { number: number; title: string; partnerName: string; partnerLine: string; intent: string; korean?: boolean };
 
-// 장면 링크를 공유했을 때 보이는 카드. 상대 대사와 내가 하고 싶은 말까지만 보여주고 답은 감춘다
-export function sceneCard({ title, partnerName, partnerLine, intent }: SceneCard) {
+// 장면 링크를 공유했을 때 보이는 카드. 상대 대사와 내가 하고 싶은 말까지만 보여주고 답은 감춘다.
+// 외국인용 한국어판(korean)은 문구를 영어로 쓰고, 상대 대사는 한국어라 손글씨 글꼴(라틴 글자만 있음) 대신 한글이 있는 도트 글꼴로 그린다
+export function sceneCard({ title, partnerName, partnerLine, intent, korean = false }: SceneCard) {
   return render(
     <>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 1072 }}>
@@ -234,13 +235,13 @@ export function sceneCard({ title, partnerName, partnerLine, intent }: SceneCard
         <div style={{ display: "flex", flexDirection: "column", width: 790 }}>
           <div style={{ display: "flex", fontSize: 24, color: SUBTLE }}>{partnerName}</div>
           <Block style={{ marginTop: 8, padding: "12px 26px 16px", alignSelf: "flex-start", maxWidth: 790 }}>
-            <div style={{ display: "block", fontFamily: "Pangolin", fontSize: fit(partnerLine, [[26, 52], [40, 44], [999, 36]]), lineHeight: 1.25, lineClamp: 2 }}>{partnerLine}</div>
+            <div style={{ display: "block", fontFamily: korean ? "Galmuri" : "Pangolin", fontSize: fit(partnerLine, [[26, 52], [40, 44], [999, 36]]), lineHeight: 1.25, lineClamp: 2 }}>{partnerLine}</div>
             <Tail />
           </Block>
-          <div style={{ display: "flex", marginTop: 44, fontSize: 24, color: SUBTLE }}>내가 하고 싶은 말</div>
-          <div style={{ display: "block", marginTop: 8, fontSize: fit(intent, [[18, 48], [28, 42], [999, 36]]), lineHeight: 1.3, lineClamp: 2, wordBreak: "keep-all" }}>{intent}</div>
+          <div style={{ display: "flex", marginTop: 44, fontSize: 24, color: SUBTLE }}>{korean ? "What I want to say" : "내가 하고 싶은 말"}</div>
+          <div style={{ display: "block", marginTop: 8, fontSize: fit(intent, [[18, 48], [28, 42], [999, 36]]), lineHeight: 1.3, lineClamp: 2, wordBreak: "keep-all" }}>{korean ? `“${intent}”` : intent}</div>
         </div>
-        <Cta>너라면 뭐라고 할래?</Cta>
+        <Cta>{korean ? "How do you say it in Korean?" : "너라면 뭐라고 할래?"}</Cta>
       </div>
       <div style={{ position: "absolute", right: 76, bottom: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Block bg={ACCENT} style={{ padding: "2px 26px 0", fontSize: 68, marginBottom: 30 }}>
