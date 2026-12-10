@@ -124,7 +124,7 @@ function Wave() {
   );
 }
 
-function ShareIcon() {
+export function ShareIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden className="shrink-0 fill-current">
       <path d="M3 0h4v4h-1v-2h-1v1h-1v1h-1v1h-1v-1h1v-1h1v-1h1v-1h-2zM0 2h2v1h-1v3h3v-1h1v2h-5z" />
