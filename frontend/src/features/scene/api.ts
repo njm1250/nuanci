@@ -95,9 +95,11 @@ export async function getScenes(): Promise<SceneSummary[]> {
   return (await allEntries()).map(({ id, number, title, version, learn }) => ({ id, number, title, version, learn }));
 }
 
-// 장면 주소를 미리 만들 번호. 판마다 자기 주소에서만 만든다(/scenes/n, /en/scenes/n)
+// 장면 주소를 미리 만들 번호. 판마다 자기 주소에서만 만든다(/scenes/n, /en/scenes/n).
+// Cache Components는 번호가 하나도 없으면 빌드를 멈춘다. 한국어판 장면을 공개하기 전에도 배포가 되도록, 없을 때는 없는 번호(0) 하나를 넘겨 404 페이지로 만든다
 export async function getSceneParams(learn: Learn) {
-  return (await allEntries()).filter((s) => (s.learn ?? "en") === learn).map((s) => ({ number: String(s.number) }));
+  const params = (await allEntries()).filter((s) => (s.learn ?? "en") === learn).map((s) => ({ number: String(s.number) }));
+  return params.length > 0 ? params : [{ number: "0" }];
 }
 
 export async function getScene(id: string): Promise<Scene | null> {
