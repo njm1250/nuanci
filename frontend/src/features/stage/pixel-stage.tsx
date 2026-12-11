@@ -65,7 +65,8 @@ function Snapshot({ onSnapshot, broken }: { onSnapshot: (url: string, keep: bool
       if ((waited >= 250 && idle >= 3) || waited > 6000) {
         window.clearInterval(t);
         gl.render(scene, camera);
-        // 배경을 받다 실패했거나 다 받기 전에 시간이 다 됐으면 이번 그림은 기기에 남기지 않는다. 깨진 썸네일이 다음 방문까지 남았다
+        // 배경을 받다 실패했거나, 배경이 무대에 올라오기 전이거나, 다 받기 전에 시간이 다 됐으면 이번 그림은 기기에 남기지 않는다.
+        // 배경 자리가 빈 채 찍힌 썸네일이 기기에 남아 그림 버전을 올린 뒤에도 계속 보였다(12/11)
         const keep = waited <= 6000 && !brokenRef.current();
         callback.current(gl.domElement.toDataURL("image/png"), keep);
       }
@@ -702,7 +703,7 @@ export function PixelStage({
         resize={{ offsetSize: true }}
       >
         <Rig />
-        {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} broken={() => sprites && plateFailed(spec.set, spec.time)} />}
+        {onSnapshot && <Snapshot key={snapshotKey} onSnapshot={onSnapshot} broken={() => sprites && (plate === undefined || plateFailed(spec.set, spec.time))} />}
         {busy && !paused && <Ticker />}
         {state && <Anchors targets={targets} slots={slots} widths={widths} heights={heights} observer={observer} scale={bubbleScale} head={box} freezeHead={Boolean(shot)} />}
         {state && <CutIn target={targets.partner} on={Boolean(state.cutIn)} low={bubbleScale > 1} />}
