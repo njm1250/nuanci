@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
+import { ChatStage } from "./chat-stage";
 import { C } from "./palette";
 import type { PixelStage as PixelStageType } from "./pixel-stage";
 import { SET_WALLS } from "./walls";
@@ -19,8 +20,16 @@ export function preloadStage() {
 }
 
 // 무대를 불러오는 동안 같은 세트의 벽과 바닥만 있는 빈 무대를 스켈레톤처럼 보여주고, 다 불러오면 그 위에 덮는다
-export function Stage(props: ComponentProps<typeof PixelStageType>) {
+// chat을 주고 장면 무대에 "chat" 표시가 있으면 방 대신 핸드폰 채팅 화면을 그린다(메시지로 주고받는 장면)
+export function Stage({ chat, ...props }: ComponentProps<typeof PixelStageType> & { chat?: { key: string; name: string } }) {
   const wall = SET_WALLS[props.spec.set][props.spec.time];
+  if (chat && props.spec.flags?.includes("chat")) {
+    return (
+      <div className="absolute inset-0" style={{ background: wall }}>
+        <ChatStage state={props.state} name={chat.name} chatKey={chat.key} reduced={props.reduced} />
+      </div>
+    );
+  }
   return (
     <div className="absolute inset-0" style={{ background: wall }}>
       <div className="absolute inset-x-0 bottom-0 h-[18%]" style={{ background: C.floor }} />
