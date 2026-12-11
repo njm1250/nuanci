@@ -870,7 +870,6 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             <div ref={stageSize} style={{ "--stage-px": bubbleScale, "--stage-line": `${bubbleScale}px` } as React.CSSProperties} className="relative h-[var(--stage-h)] w-full overflow-hidden md:aspect-[4/3] md:h-auto md:max-h-[calc(100dvh-10rem)]">
               <Stage
                 spec={spec}
-                chat={{ key: later ? "followUp" : "base", name: scene.partnerName || t.partner }}
                 reduced={reduced}
                 bubbleScale={bubbleScale}
                 state={maskForAsk({
