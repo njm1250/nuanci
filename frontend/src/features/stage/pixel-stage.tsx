@@ -459,6 +459,9 @@ function SpeakText({ text, mood }: { text: string; mood: Expression | null }) {
   return <>{text}</>;
 }
 
+// 메시지 장면(chat)에서 내 말풍선 색. 한국 메신저의 내 말풍선처럼 노랗게 칠한다
+const CHAT_ME = "#ffe14d";
+
 // 하늘이 벽 자리에 오는 바깥 세트. 걸레받이를 그리지 않는다
 const OUTDOOR: ReadonlySet<string> = new Set(["park", "street", "market"]);
 
@@ -532,6 +535,10 @@ export function PixelStage({
   const flagsKey = (spec.flags ?? []).join(",");
   const flags = useMemo(() => new Set(flagsKey ? flagsKey.split(",") : []), [flagsKey]);
   // flags에 bare가 있으면 세트 기본 소품을 빼고 장면이 직접 적은 소품만 붙인다(식탁 세트를 식당으로 쓸 때처럼)
+  // flags에 chat이 있으면 메시지로 주고받는 장면이다. 두 사람이 폰을 들고, 내 말풍선은 메신저처럼 노란색이 된다
+  const chat = flags.has("chat");
+  const meProp = state?.meProp ?? (chat ? "phone" : undefined);
+  const partnerProp = state?.partnerProp ?? (chat ? "phone" : undefined);
   const decor = useMemo(() => [...(flags.has("bare") ? [] : (set.decor ?? [])), ...(spec.decor ?? [])], [set, flags, spec.decor]);
   const targets = useMemo(
     () => ({
@@ -623,14 +630,15 @@ export function PixelStage({
               <div
                 ref={(el) => void (slots.current[who].bubble = el)}
                 className="blk absolute bottom-[9px] w-max max-w-[13rem] bg-white px-2.5 py-1.5 font-stage text-stage leading-snug break-keep text-ink"
+                style={chat && who === "me" ? { background: CHAT_ME } : undefined}
               >
                 {text}
               </div>
             )}
             {!think && (
               <>
-                <span data-tail className="absolute bottom-[5px] left-0 h-[5px] w-[10px] -translate-x-1/2 bg-white" />
-                <span data-tail className="absolute bottom-[1px] left-0 h-[5px] w-[4px] -translate-x-1/2 bg-white" />
+                <span data-tail className="absolute bottom-[5px] left-0 h-[5px] w-[10px] -translate-x-1/2 bg-white" style={chat && who === "me" ? { background: CHAT_ME } : undefined} />
+                <span data-tail className="absolute bottom-[1px] left-0 h-[5px] w-[4px] -translate-x-1/2 bg-white" style={chat && who === "me" ? { background: CHAT_ME } : undefined} />
               </>
             )}
           </div>
@@ -663,7 +671,7 @@ export function PixelStage({
       motionKey={state?.meKey ?? 0}
       talkKey={state?.talkKey ?? 0}
       reduced={reduced}
-      prop={state?.meProp}
+      prop={meProp}
       talkFor={talkSeconds(state?.meLine)}
       ground={ground}
     />
@@ -676,7 +684,7 @@ export function PixelStage({
       motionKey={state?.partnerKey ?? 0}
       talkKey={lineKey(partnerSpeech)}
       reduced={reduced}
-      prop={state?.partnerProp}
+      prop={partnerProp}
       expression={state?.reaction}
       talkFor={talkSeconds(partnerSpeech)}
       ground={ground}
@@ -726,7 +734,7 @@ export function PixelStage({
             ground={ground}
             target={targets.me}
             fallback={meFigure}
-            prop={state?.meProp}
+            prop={meProp}
             wear={spec.wear}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
@@ -750,7 +758,7 @@ export function PixelStage({
             ground={ground}
             target={targets.partner}
             fallback={partnerFigure}
-            prop={state?.partnerProp}
+            prop={partnerProp}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
             talkKey={lineKey(partnerSpoken)}

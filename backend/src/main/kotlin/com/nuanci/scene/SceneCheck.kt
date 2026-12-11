@@ -56,6 +56,24 @@ object SceneCheck {
 		}
 		val funny = motions.count { it in FUNNY_MOTIONS }
 		if (funny > MAX_FUNNY) out += "웃긴 동작이 ${funny}개예요 (장면당 ${MAX_FUNNY}개 이하 권장)"
+		if (content.path("learn").asString("en") == "ko") out += koreanReadingAids(content)
+		return out
+	}
+
+	// 외국인용 한국어판은 한국어 대사마다 로마자와 영어 뜻이 있어야 한글을 막 뗀 사람도 따라온다. 빠진 줄을 알려 준다
+	private fun koreanReadingAids(content: JsonNode): List<String> {
+		val out = mutableListOf<String>()
+		for ((step, label) in STEPS) {
+			val situation = content.path(step)
+			if (situation.path("partnerMeaning").asString("").isBlank()) out += "${label}: 상대 말의 영어 뜻(partnerMeaning)이 없어요"
+			if (situation.path("partnerRoman").asString("").isBlank()) out += "${label}: 상대 말의 로마자(partnerRoman)가 없어요"
+			val lines = situation.path("choices").toList() + situation.path("lead").toList().filter { it.path("line").asString("") != "……" }
+			lines.filter { it.path("roman").asString("").isBlank() || it.path("meaning").asString("").isBlank() }.forEach {
+				out += "${label}: 「${it.path("line").asString("")}」에 로마자(roman)나 영어 뜻(meaning)이 없어요"
+			}
+		}
+		val ending = content.path("ending")
+		if (!ending.isMissingNode && ending.path("roman").asString("").isBlank()) out += "엔딩: 로마자(roman)가 없어요"
 		return out
 	}
 

@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { BookEntry } from "@/features/collection/pairs";
 import type { ReelBeat } from "@/features/landing/reel";
 import type { StageSpec } from "@/features/stage/types";
-import type { Scene, SceneCategory, SceneSummary } from "./types";
+import type { Learn, Scene, SceneCategory, SceneSummary } from "./types";
 
 export const BACKEND = process.env.BACKEND_URL ?? "http://localhost:8080";
 
@@ -27,7 +27,7 @@ async function fetchContent(kind: ContentKind | "current", hash = ""): Promise<R
 export const SCENES_TAG = "scenes";
 
 // 목차 한 줄. 목록 화면은 장면 본문 없이 이것만으로 그린다
-export type CatalogEntry = SceneSummary & { relation: string; place: string; category?: SceneCategory; stage?: StageSpec; partnerLine?: string; createdAt?: string; hash: string };
+export type CatalogEntry = SceneSummary & { relation: string; place: string; category?: SceneCategory; learn?: Learn; stage?: StageSpec; partnerName?: string; partnerLine?: string; createdAt?: string; hash: string };
 
 // 지금 목차의 해시만 짧게 확인한다. 만료는 길게 둬서, 백엔드가 응답하지 않으면 마지막으로 받은 목차를 계속 쓴다.
 // stale은 5분 이상이어야 페이지의 미리 그린 껍데기(App Shell)에 들어가 이동이 바로 된다. 1분이면 홈 등이 "Suspense 밖 데이터"로 막혔다.
@@ -70,8 +70,14 @@ async function sceneObject(hash: string): Promise<Scene> {
   return res.json();
 }
 
-export async function getCatalog(): Promise<CatalogEntry[]> {
+async function allEntries(): Promise<CatalogEntry[]> {
   return (await manifest(await currentManifest())).scenes;
+}
+
+// 판 하나의 목차. 홈·목록·다음 장면은 판마다 따로 돌아서, 부르는 쪽이 판을 말하지 않으면 원래 판(en)만 준다.
+// 한국어판 장면이 원래 판 홈이나 다음 장면 추천에 섞여 나오지 않게 여기 한 곳에서 거른다
+export async function getCatalog(learn: Learn = "en"): Promise<CatalogEntry[]> {
+  return (await allEntries()).filter((s) => (s.learn ?? "en") === learn);
 }
 
 // 표현 모음과 아지트가 쓰는 장면별 표현 한 쌍. 장면 본문 전체를 받지 않고 발행할 때 만든 결과를 받는다
@@ -84,12 +90,20 @@ export async function getReel(): Promise<ReelBeat[]> {
   return (await view((await manifest(await currentManifest())).views.reel)) as ReelBeat[];
 }
 
+// 장면 주소를 미리 만들 때와 사이트맵은 두 판을 모두 쓴다
 export async function getScenes(): Promise<SceneSummary[]> {
-  return (await getCatalog()).map(({ id, number, title, version }) => ({ id, number, title, version }));
+  return (await allEntries()).map(({ id, number, title, version, learn }) => ({ id, number, title, version, learn }));
+}
+
+// 장면 주소를 미리 만들 번호. 판마다 자기 주소에서만 만든다(/scenes/n, /en/scenes/n).
+// Cache Components는 번호가 하나도 없으면 빌드를 멈춘다. 한국어판 장면을 공개하기 전에도 배포가 되도록, 없을 때는 없는 번호(0) 하나를 넘겨 404 페이지로 만든다
+export async function getSceneParams(learn: Learn) {
+  const params = (await allEntries()).filter((s) => (s.learn ?? "en") === learn).map((s) => ({ number: String(s.number) }));
+  return params.length > 0 ? params : [{ number: "0" }];
 }
 
 export async function getScene(id: string): Promise<Scene | null> {
-  const entry = (await getCatalog()).find((s) => s.id === id);
+  const entry = (await allEntries()).find((s) => s.id === id);
   // 버전은 본문 주소에 넣지 않고 목차에서 붙인다. 내용을 되돌리면 예전 주소를 다시 쓴다
   return entry ? { ...(await sceneObject(entry.hash)), version: entry.version } : null;
 }

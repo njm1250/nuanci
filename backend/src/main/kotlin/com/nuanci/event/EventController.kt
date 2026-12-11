@@ -56,6 +56,9 @@ data class EventRequest(
 	val referrer: String? = null,
 	// 브라우저가 자동화 도구로 움직이고 있는지(navigator.webdriver)
 	val automated: Boolean? = null,
+	// 어느 판에서 온 이벤트인지. 외국인용 한국어판만 ko를 보내고, 원래 판은 보내지 않는다
+	@field:Pattern(regexp = "en|ko")
+	val learn: String? = null,
 )
 
 @RestController
@@ -82,10 +85,10 @@ class EventController(
 		}
 		if (req.sceneId != null && !scenes.existsById(req.sceneId)) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown scene")
 		events.save(
-			SceneEvent(req.type, req.sceneId, req.sceneVersion, req.attemptId, req.visitorId, req.step, req.choiceId, req.entry, userId = account?.id, authState = if (account == null) "guest" else "member"),
+			SceneEvent(req.type, req.sceneId, req.sceneVersion, req.attemptId, req.visitorId, req.step, req.choiceId, req.entry, userId = account?.id, authState = if (account == null) "guest" else "member", learn = req.learn.takeIf { it == "ko" }),
 		)
-		// 그 질문의 첫 선택이 O가 아니면 다음에 다시 물을 복습 카드를 만든다
-		if (req.type == "choice_selected" && req.sceneId != null && req.sceneVersion != null && req.step != null && req.choiceId != null) {
+		// 그 질문의 첫 선택이 O가 아니면 다음에 다시 물을 복습 카드를 만든다. 복습 화면은 원래 판에만 있어서 한국어판 답은 카드로 만들지 않는다
+		if (req.type == "choice_selected" && req.learn != "ko" && req.sceneId != null && req.sceneVersion != null && req.step != null && req.choiceId != null) {
 			reviews.recordPick(account?.id ?: req.visitorId, req.visitorId, account?.id, req.sceneId, req.sceneVersion, req.step, req.choiceId)
 		}
 		// 처음 들어온 경로만 남긴다. 나중에 다른 링크로 다시 와도 덮어쓰지 않는다

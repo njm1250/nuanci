@@ -29,7 +29,10 @@ import { BEAT_AT, MochiCameo, PUNCH_AT, PUNCH_HOLD, PUNCH_SOUND_MS, Subtitle, ty
 import { ImagineBubble } from "./imagine-bubble";
 
 import { loadVoiceScene, primeAudio, sfx, voiceMs } from "./sfx";
-import { useTranslationOn } from "./translation";
+import { toggleKoreanAids, useKoreanAidsOn, useTranslationOn } from "./translation";
+import { useCopy, useLearn } from "@/features/lang/lang";
+import { introOf } from "@/features/lang/intent";
+import { homePath, scenePath } from "@/features/lang/paths";
 import { type Beat, type Choice, type Expression, type Scene } from "./types";
 import { heardAs, Num, StakesNote, VERDICTS } from "./verdict";
 import { IMPACT, SAD } from "@/features/stage/reaction-fx";
@@ -42,10 +45,10 @@ import { FRIEND_PARAM, friendPick, markPlayed, openedAsReply, PICK_PARAM, REPLY_
 import { FreeLineSlot, type FreeLine } from "./free-line";
 import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } from "./use-scene-flow";
 import { BoldQuoted, NowLast } from "./emphasis";
-import { TrapChip, BURSTS, SoundToggle, MochiAsk, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta } from "./scene-parts";
+import { TrapChip, BURSTS, SoundToggle, MochiAsk, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta, LineAids } from "./scene-parts";
 import { REACT_AFTER, REACT_AFTER_IMAGINE, STREAK_DELAY, AFTER_STREAK, PRIZE_MS, stagePrize, PrizeNote, WrapUp } from "./wrap-up";
 import { beatMs, BeatDots, LeadRecap } from "./beat-log";
-import { quotedIntent, spoken } from "@/features/collection/pairs";
+import { spoken } from "@/features/collection/pairs";
 import { recordVoice } from "@/features/progression/voice";
 import { FEATURES } from "@/features/site/lean";
 import { HeardTrio } from "./verdict";
@@ -153,8 +156,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   // 시도 번호는 브라우저에서만 만든다. 서버가 미리 그리는 중에 무작위 값을 만들면 Next가 장면 본문을 통째로 브라우저에 넘겨서,
   // 첫 HTML에 본문이 빠지고 휴대폰은 JS를 다 받은 뒤에야 글자를 그렸다(모바일 LCP 7.8초). 번호는 이벤트에만 쓰고 화면에는 안 나온다
   const [attemptId] = useState(() => (typeof window === "undefined" ? "" : uuid()));
+  const t = useCopy();
+  const learn = useLearn();
+  // 외국인용 한국어판. 장면·정리·다음 장면만 영어 화면으로 잇고, 아직 한국어 화면에만 있는 기능(판 보고서, 직접 입력, 보상, 친구 문제, 모습 고르기)은 감춘다
+  const korean = learn === "ko";
   // 개발자 팩은 PR 단계가 진행 표시라서 판으로 묶지 않는다
-  const runOn = FEATURES.run && !preview && original.category !== "dev";
+  const runOn = FEATURES.run && !preview && original.category !== "dev" && !korean;
   const run = useRun();
   const runFresh = run.scenes.length >= RUN_SIZE && !run.scenes.includes(original.id);
   const send = (e: Omit<TrackEvent, "sceneId" | "sceneVersion" | "attemptId">) => {
@@ -207,7 +214,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   }, [needAsk]);
   const own = next && fetched?.id === next.id ? fetched : null;
   const hideTeaser = useSyncExternalStore(noSubscribe, withoutTeaser, () => false);
-  const teaser = hideTeaser ? null : guessed ? guessTeaser : (own?.teaser ?? null);
+  // 예고 문구는 원래 판 말투("다음: 「…」 영어로?")라 한국어판에서는 쓰지 않는다
+  const teaser = hideTeaser || korean ? null : guessed ? guessTeaser : (own?.teaser ?? null);
   const nextAsk = guessed ? guessAsk : (own?.nextAsk ?? null);
   const look = useHeroLook();
   // 첫 장면 뒤 모습 고르기. 게임의 캐릭터 고르기처럼 엔딩과 완료 화면 사이에 한 장면으로 둔다.
@@ -246,12 +254,14 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const rewards = useRewards();
   // 보상과 연속 기록은 입구를 닫아 둔 동안 완료 화면과 무대에 띄우지 않는다(site/lean.ts)
   const pendingRewards = usePendingRewards(scene.id);
-  const granted = FEATURES.rewards ? pendingRewards : NO_REWARDS;
+  const granted = FEATURES.rewards && !korean ? pendingRewards : NO_REWARDS;
   const pendingStreak = useStreakMoment(scene.id);
-  const streakMoment = FEATURES.streak ? pendingStreak : null;
+  const streakMoment = FEATURES.streak && !korean ? pendingStreak : null;
   const stats = usePickStats(scene.id, preview);
   const reduced = useReducedMotion();
   const translate = useTranslationOn();
+  // 한국어판의 읽기 도움(로마자·영어 뜻)은 기본으로 켜 두고 기기에 기억한다. 원래 판은 장면마다 뜻 스위치로 연다
+  const koreanAids = useKoreanAidsOn();
   // 친구가 낸 문제로 들어왔으면 친구의 첫 답을 기억해 둔다. 내가 고르기 전에는 보여 주지 않는다
   // 주소는 브라우저에만 있으므로 서버 그림에서는 없음으로 두고, 브라우저에서 읽은 값으로 바로 이어 그린다
   const friendRaw = useSyncExternalStore(noSubscribe, friendPick, () => null);
@@ -261,11 +271,14 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const firstBase = scene.base.choices.find((c) => c.id === f.picked.base);
   const replying = friendId !== null;
   const { state: shareState, share } = useShare(
-    `/scenes/${scene.number}?${SHARE_PARAM}=${rewards?.shareCode ?? 1}${firstBase ? `&${FRIEND_PARAM}=${encodeURIComponent(firstBase.id)}` : ""}${replying ? `&${REPLY_PARAM}=1` : ""}`,
+    `${scenePath(scene.number, learn)}?${SHARE_PARAM}=${rewards?.shareCode ?? 1}${firstBase ? `&${FRIEND_PARAM}=${encodeURIComponent(firstBase.id)}` : ""}${replying ? `&${REPLY_PARAM}=1` : ""}`,
     replying ? replyMessage(scene, firstBase, scene.base.choices.find((c) => c.id === friendId)) : shareMessage(scene, firstBase),
     (from) => send({ type: replying ? "reply_link_copied" : "share_link_copied", choiceId: firstBase?.id, ...(from === "card" ? { step: "base" as const } : {}) }),
   );
   const [showMeaning, setShowMeaning] = useState(false);
+  const meaningOn = korean ? koreanAids : showMeaning;
+  // 무대 자막과 앞 대화 기록의 번역. 원래 판은 내 정보의 늘 켜기 설정도 따른다
+  const subtitlesOn = korean ? koreanAids : translate || showMeaning;
   const [detailOpen, setDetailOpen] = useState(false);
   const [wrapped, setWrapped] = useState(false);
   const { situation, choice, pickedId, seenIds, phase } = f;
@@ -294,7 +307,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   }, [introDone]);
   const beat = leading && introDone ? lead[leadIdx] : null;
   // 고르는 동안: 상대가 방금 한 말의 번역(도입 대사에 그 말이 있을 때). 무대의 뜻 보기가 이 번역과 보기의 뜻을 함께 연다
-  const askMeaning = lead.findLast((b) => b.who === "partner" && b.line === situation.partnerLine)?.meaning;
+  const askMeaning = (korean && situation.partnerMeaning) || lead.findLast((b) => b.who === "partner" && b.line === situation.partnerLine)?.meaning;
   // 실제 영어 음성(시험판)은 "말한 사람" 이름으로 찾는다. 나는 me, 상대는 장면의 상대 이름
   const partnerVoice = scene.partnerName?.toLowerCase();
   const speakerOf = (who: "partner" | "me" | "mochi") => (who === "me" ? "me" : who === "partner" ? partnerVoice : undefined);
@@ -705,7 +718,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof Element && e.target.closest("input, textarea, select, dialog")) return;
-      if (!preview && !freeFirst && Number(e.key) === shown.length + 1) {
+      if (!preview && !korean && !freeFirst && Number(e.key) === shown.length + 1) {
         e.preventDefault();
         return openFree();
       }
@@ -726,7 +739,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
       // 다음 장면이 있으면 하단 다음 버튼이 뜬다. 예고 실험에서 버튼까지 닿은 사람(분모)을 이 표시로 센다
       send({ type: "wrap_viewed", choiceId: next ? "next" : "last" });
     }
-    if (!fanfared.current && firstScene && !preview && !heroAsked()) setHeroAsk("wait");
+    if (!fanfared.current && firstScene && !preview && !heroAsked() && !korean) setHeroAsk("wait");
     fanfared.current = true;
     setWrapped(true);
   };
@@ -765,7 +778,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
 
   // 직접 말하는 칸. 한 번 답해 본 사람에게는 보기보다 앞에, 처음 온 사람의 첫 질문에서는 보기 뒤에 둔다
   const freeSlot =
-    !choice && !preview ? (
+    !choice && !preview && !korean ? (
                       <li className="animate-rise" style={{ animationDelay: `${freeFirst ? 40 : 40 + shown.length * 40}ms` }}>
                         <FreeLineSlot
                           n={shown.length + 1}
@@ -820,7 +833,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               <span className="logo">검수</span>
             </Link>
           ) : (
-            <LogoLink className="-ml-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
+            <LogoLink href={homePath(learn)} className="-ml-2 flex h-11 shrink-0 items-center gap-1.5 px-2">
               <span aria-hidden className="block h-7 w-[26px] [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: logoSvg() }} />
               {/* 폰에서는 글자 로고를 빼고 마크만 둔다. 뜻 보기 버튼까지 서면 장면 제목이 "유튜브 …"로 잘려 무슨 장면인지 안 보였다 */}
               <span aria-hidden className="block h-[22px] w-[89px] max-md:hidden [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: wordmarkSvg() }} />
@@ -836,9 +849,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           <div className="ml-auto flex shrink-0 items-center">
             {/* 고른 뒤에도 둔다. 결과 카드의 보기 아래 뜻을 이 스위치가 열고 닫는데, 고르면 스위치가 사라져 켜고 끌 수가 없었다 */}
             {!wrapped && phase !== "transition" && (
-              <button type="button" role="switch" aria-checked={showMeaning} onClick={() => setShowMeaning((v) => !v)} className="flex min-h-11 items-center gap-1.5 px-2 font-label text-ui text-fg">
-                뜻
-                <SwitchTrack on={showMeaning} knob="white" />
+              <button type="button" role="switch" aria-checked={meaningOn} onClick={() => (korean ? toggleKoreanAids() : setShowMeaning((v) => !v))} className="flex min-h-11 items-center gap-1.5 px-2 font-label text-ui text-fg">
+                {t.meaningSwitch}
+                <SwitchTrack on={meaningOn} knob="white" />
               </button>
             )}
             <SoundToggle />
@@ -903,7 +916,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meThink: spoken(stageSituation.intent),
                   meTry: liveDraft || trying?.line,
                   cutIn: cutIn && !REACTION_SHOT,
-                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || "상대", mood: stageChoice.expression === "angry" ? "angry" : stageChoice.verdict } : undefined,
+                  closeUp: closeUp && stageChoice ? { line: stageChoice.line, name: scene.partnerName || t.partner, mood: stageChoice.expression === "angry" ? "angry" : stageChoice.verdict } : undefined,
                   // 머무는 반응: 슬픔·졸림은 늘, 민망은 큰 오해일 때 그늘선을 내리고, 슬픔·졸림은 무대를 살짝 어둡게 한다
                   gloom: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && (SAD.has(stageChoice.expression) || (stageChoice.expression === "awkward" && stageChoice.stakes === "big"))),
                   dim: partnerReacts && !endingOn && !beat && !wrapped && !reduced && Boolean(stageChoice && SAD.has(stageChoice.expression)),
@@ -924,9 +937,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 />
               )}
               {/* 대화 기록을 아래에 따로 쌓지 않고, 번역은 무대 위 자막으로 얹는다. 상황 묘사("……")는 번역이 아니라서 늘 보인다 */}
-              {beat && (translate || showMeaning || beat.line === "……") && beat.who !== "mochi" && <Subtitle key={`sub-${leadIdx}`} text={beat.meaning} narration={beat.line === "……"} className={STAGE_TUCK_LIFT} />}
+              {beat && (subtitlesOn || beat.line === "……") && beat.who !== "mochi" && <Subtitle key={`sub-${leadIdx}`} text={beat.meaning} narration={beat.line === "……"} className={STAGE_TUCK_LIFT} />}
               {/* 고르는 동안 뜻 보기를 켜 두면, 상대가 방금 한 말의 번역도 같은 자막 자리에 둔다(도입 대사에 그 말이 있을 때) */}
-              {asking && askMeaning && (translate || showMeaning) && <Subtitle text={askMeaning} className={STAGE_TUCK_LIFT} />}
+              {asking && askMeaning && subtitlesOn && <Subtitle text={askMeaning} className={STAGE_TUCK_LIFT} />}
               {/* 두 번째 말부터는 무대가 가볍게 한 번 뒤로 감긴 뒤 다른 말로 다시 재생된다 */}
               {seenIds.length > 1 && !keyPick && !wrapped && !reduced && phase !== "transition" && (
                 <div key={`rewind-${f.reactionKey}`} aria-hidden className="pointer-events-none absolute inset-0 grid animate-rewind place-items-center bg-ink/25">
@@ -975,7 +988,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 <p className="pointer-events-none absolute right-2 top-2 animate-fade bg-ink px-2 py-1 font-label text-meta leading-none text-fg">
                   {timeCue ?? (
                     <>
-                      <span className="font-bold">만약에</span> {scene.followUp.to}
+                      <span className="font-bold">{t.whatIf}</span> {scene.followUp.to}
                     </>
                   )}
                 </p>
@@ -1015,7 +1028,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           ) : phase === "transition" ? (
             <Panel key="transition" className="animate-rise">
               <div className="p-5">
-                <p className="font-label text-ui text-rust">만약에…</p>
+                <p className="font-label text-ui text-rust">{t.whatIf}…</p>
                 <p className="mt-1.5 text-say font-semibold leading-snug">{scene.followUp.prompt.replace(/^잠깐,\s*/, "")}</p>
                 <p className="mt-3 text-note text-ink-subtle">
                   <s className="decoration-rust decoration-2">{scene.followUp.from}</s> → <span className="text-ink">{scene.followUp.to}</span>
@@ -1065,7 +1078,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               </p>
               {!leading && lead.length > 0 && (
                 <div className="md:hidden">
-                  <LeadRecap beats={lead} partnerName={scene.partnerName} translate={translate || showMeaning} />
+                  <LeadRecap beats={lead} partnerName={scene.partnerName} translate={subtitlesOn} />
                 </div>
               )}
               {/* 상대 말은 무대 말풍선, 하고 싶은 말은 내 머리 위 생각 풍선에 있다. 아래에는 Mochi의 한마디와 보기만 둬서 고르기 전에 읽을 덩어리를 줄인다 */}
@@ -1075,38 +1088,38 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 <MochiAsk className={leading ? "" : settled && choice && !fl && !unresolved && !tease ? "mt-3 max-md:hidden md:mt-0" : "mt-3 md:mt-0"} cheer={reduced ? 0 : heardIds.length} cheerTwice={!reduced && heardIds.length >= situation.choices.length}>
                   <span key={leading ? "watch" : tease ? "tease" : unresolved ? "retry" : justResolved ? "resolved" : settled ? "count" : choice ? "wait" : "ask"} className="block md:animate-fade">
                     {leading ? (
-                      "무슨 일인지 먼저 볼까?"
+                      t.watchFirst
                     ) : fl ? (
                       FREE_MOCHI[fl.outcome](fl.choiceId ? shown.findIndex((c) => c.id === fl.choiceId) + 1 : 0)
                     ) : !choice ? (
                       // 무엇을 푸는지 한 문장으로: 하고 싶은 말을 Mochi 질문 안에 넣는다. 따로 칸을 두면 무대 생각 풍선과 같은 말이 두 번 나온다
                       <>
-                        {friendOn && "친구가 낸 문제! "}
-                        {quotedIntent(situation.intent)} 영어로 뭐라고 할래?
+                        {friendOn && t.friendQuiz}
+                        {t.askHow(introOf(situation.intent, learn))}
                       </>
                     ) : !settled ? (
                       // 결과를 기다리는 동안에도 '내가 하려던 말'을 붙잡아 둔다. 속마음을 볼 때 무엇과 비교할지 잊지 않게
-                      <>{quotedIntent(situation.intent)} 어떻게 들렸을까…</>
+                      <>{t.waitHow(introOf(situation.intent, learn))}</>
                     ) : friendOn && pickedId === friendId && heardIds.length <= 1 ? (
-                      "친구랑 같은 말을 골랐네!"
+                      t.sameAsFriend
                     ) : friendOn && friendId && !heardIds.includes(friendId) ? (
                       <>
-                        친구가 한 말도 들어 볼래? <span className="tabular-nums text-ink-subtle">{heardIds.length}/{situation.choices.length}</span>
+                        {t.hearFriend} <span className="tabular-nums text-ink-subtle">{heardIds.length}/{situation.choices.length}</span>
                       </>
                     ) : tease ? (
                       // 긴 대사는 말풍선이 세 줄로 꺾여서 대사 없이 묻는다
-                      tease.line.length <= TEASE_MAX ? <>통했어! 「{tease.line}」 했으면 어떻게 됐을까?</> : "통했어! 다른 말 했으면 어떻게 됐을까?"
+                      tease.line.length <= TEASE_MAX ? t.teaseWith(tease.line) : t.teasePlain
                     ) : unresolved ? (
                       // 개수(1/5)는 풀어야 할 양처럼 읽혀서 뺀다. 지금 남은 일은 하나다: 다시 말하기
-                      choice?.verdict === "meh" ? "음, 좀 어색했나 봐. 다시 말해 볼래?" : "앗, 다르게 들렸나 봐. 다시 말해 볼래?"
+                      choice?.verdict === "meh" ? t.retryMeh : t.retryBad
                     ) : justResolved ? (
-                      "이번엔 통했어!"
+                      t.resolved
                     ) : heardIds.length < situation.choices.length ? (
                       <>
-                        다른 말도 해 볼래? <span className="tabular-nums text-ink-subtle">{heardIds.length}/{situation.choices.length}</span>
+                        {t.tryOthers} <span className="tabular-nums text-ink-subtle">{heardIds.length}/{situation.choices.length}</span>
                       </>
                     ) : (
-                      "다 해 봤네!"
+                      t.triedAll
                     )}
                   </span>
                 </MochiAsk>
@@ -1132,21 +1145,21 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2 border-t border-line py-1 pl-3.5 pr-2 text-ink">
-                        <span role="img" aria-label={`대사 ${Math.min(leadIdx + 1, lead.length)} / ${lead.length}`} className="flex items-center gap-1">
+                        <span role="img" aria-label={t.lineOf(Math.min(leadIdx + 1, lead.length), lead.length)} className="flex items-center gap-1">
                           {lead.map((_, i) => (
                             <span key={i} className={`h-2 w-4 ${i <= leadIdx ? "bg-ink" : "border-2 border-line"}`} />
                           ))}
                         </span>
                         <div className="flex items-center gap-1">
                           <button type="button" onClick={nextBeat} className="flex min-h-11 shrink-0 items-center gap-2 px-1.5 font-label text-ui hover:underline hover:underline-offset-4">
-                            다음 줄
+                            {t.nextLine}
                             <kbd className="hidden border-2 border-line px-1 font-label text-meta leading-tight text-ink-subtle md:inline">Space</kbd>
                           </button>
                         </div>
                       </div>
                     </Panel>
                     <BlockButton onClick={skipLead} className="mt-2.5 w-full" faceClassName="py-2.5 text-center font-label text-ui">
-                      바로 고르기
+                      {t.skipLead}
                     </BlockButton>
                   </>
                 ) : (
@@ -1174,7 +1187,10 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                             <Num n={i + 1} hover />
                             <span className="min-w-0 flex-1">
                               <span className="block font-line text-say leading-snug">{c.line}</span>
-                              {/* 고르기 전에는 보기의 뜻을 띄우지 않는다. 판단할 문장의 뜻이 곧 답의 힌트라서다. 뜻 스위치는 상대 대사만 연다 */}
+                              {/* 고르기 전에는 보기의 뜻을 띄우지 않는다. 판단할 문장의 뜻이 곧 답의 힌트라서다. 뜻 스위치는 상대 대사만 연다.
+                                  한국어판은 세 보기의 영어 뜻이 모두 하고 싶은 말과 같아서 보기마다 되풀이하지 않는다(Mochi 질문에 한 번 있다).
+                                  보기 칸에는 소리를 따라갈 로마자만 붙여, 작은 폰에서도 보기 셋이 한 화면에 들어오게 한다 */}
+                              {korean && koreanAids && <LineAids roman={c.roman} />}
                             </span>
                             {preview && (
                               <span className="text-ink-subtle">
@@ -1191,7 +1207,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                 <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                               )}
                               <span className="relative block">
-                                <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={showMeaning} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
+                                <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
                                 {/* 카드 맨 아래는 두 줄로 나눈다. 윗줄은 읽는 것(내 선택, 고른 비율), 아랫줄은 누르는 것(더 보기, 문제 내기). 판정은 도장 아래로 옮겼다.
                                     한 줄에 섞으면 좁은 폰에서 "왜 그런지 더 보기"가 두 줄로 꺾인다 */}
                                 {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
@@ -1203,7 +1219,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     <span className="block pt-3 text-ui leading-[1.6] text-ink-muted">
                                       {c.says && (
                                         <span className="mb-2 block">
-                                          <span className="text-meta text-ink-subtle">상대 말 </span>
+                                          <span className="text-meta text-ink-subtle">{t.partnerSaid}</span>
                                           <span className="font-line text-ink">“{c.says}”</span>
                                         </span>
                                       )}
@@ -1222,7 +1238,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                       aria-expanded={detailOpen}
                                       className="-mx-1 flex min-h-11 items-center gap-1.5 whitespace-nowrap px-1 text-meta font-semibold text-ink hover:underline hover:underline-offset-4"
                                     >
-                                      {detailOpen ? "접기" : "왜 그런지 더 보기"}
+                                      {detailOpen ? t.fold : t.why}
                                       <Caret open={detailOpen} />
                                     </button>
                                     ) : (
@@ -1230,7 +1246,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                     )}
                                     {/* 도장이 찍힌 바로 그 순간이 남에게 보여 주고 싶은 때라, 내 첫 답 카드에 문제 내기를 둔다.
                                         웃긴 사고가 난 오답일 때 보내고 싶은 마음이 가장 크므로 그때만 진한 글자와 공유 표시로 올린다. 정답일 때는 옅게 둔다 */}
-                                    {cardRevealed && !later && !preview && c.id === pickedId && (
+                                    {cardRevealed && !later && !preview && !korean && c.id === pickedId && (
                                       <button
                                         type="button"
                                         onClick={() => share("card")}
@@ -1248,7 +1264,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                           </Panel>
                         ) : (
                           <BlockButton onClick={() => play(c)} className="w-full text-left">
-                            <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active={false} showTrap={preview} showMeaning={showMeaning} revealed={heardIds.includes(c.id)} share={shareOf(c)} friend={isFriend(c)} reduced={reduced} retry={unresolved} />
+                            <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active={false} showTrap={preview} showMeaning={meaningOn} revealed={heardIds.includes(c.id)} share={shareOf(c)} friend={isFriend(c)} reduced={reduced} retry={unresolved} />
                           </BlockButton>
                         )}
                       </li>
@@ -1263,18 +1279,18 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               {choice && heardIds.length >= situation.choices.length && <HeardTrio intent={situation.intent} choices={situation.choices} />}
               {/* 표현 출처는 선택지 카드마다가 아니라 이 상황에 한 번, 목록 아래에 작게 둔다 */}
               {choice && situation.sources && situation.sources.length > 0 && (
-                <p className="mt-3 text-meta leading-relaxed text-fg-subtle">표현 출처 {sourcesLine(situation.sources)}</p>
+                <p className="mt-3 text-meta leading-relaxed text-fg-subtle">{t.sources} {sourcesLine(situation.sources)}</p>
               )}
               {f.done && preview && (
                 <div className="blk mt-6 bg-surface px-4 py-3">
-                  <p className="font-label text-ui text-fg-subtle">한 줄 정리</p>
+                  <p className="font-label text-ui text-fg-subtle">{t.inShort}</p>
                   <p className="mt-0.5 text-note leading-relaxed text-fg">{scene.discovery}</p>
                 </div>
               )}
               {/* 데스크톱은 Mochi와 보기가 칸 맨 위에 붙어 있도록 앞 대화 다시 보기를 보기 아래에 둔다 */}
               {!leading && lead.length > 0 && (
                 <div className="hidden md:block">
-                  <LeadRecap beats={lead} partnerName={scene.partnerName} translate={translate || showMeaning} />
+                  <LeadRecap beats={lead} partnerName={scene.partnerName} translate={subtitlesOn} />
                 </div>
               )}
             </div>
@@ -1296,29 +1312,29 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               // 모바일 빌드업 하단: 다음 줄(누르면 그때부터 내 속도로)과 바로 고르기
               <div className="flex items-center gap-2">
                 <BlockButton onClick={nextBeat} className="flex-1" faceClassName="py-3 text-center text-body font-bold">
-                  다음 줄
+                  {t.nextLine}
                 </BlockButton>
                 <button
                   type="button"
                   onClick={skipLead}
                   className="flex min-h-12 shrink-0 items-center justify-center px-2.5 font-label text-ui text-fg-muted underline underline-offset-4"
                 >
-                  바로 고르기
+                  {t.skipLead}
                 </button>
               </div>
             ) : phase === "transition" ? (
               <BlockButton primary onClick={f.enterFollowUp} className="w-full" faceClassName="py-3.5 text-center">
-                이번엔 뭐라고 할까?
+                {t.whatNow}
               </BlockButton>
             ) : f.done && preview ? (
               <BlockLink href={`/admin/scenes/${scene.id}`}>편집 화면으로</BlockLink>
             ) : f.done && !wrapped ? (
               <BlockButton primary onClick={wrapUp} className="w-full" faceClassName="py-3.5 text-center">
-                다 봤어!
+                {t.seenIt}
               </BlockButton>
             ) : heroAsk === "wait" ? (
               <BlockButton primary onClick={() => (ending && endingStep !== "punch" ? punch() : openHero())} className="w-full" faceClassName="py-3.5 text-center">
-                다음!
+                {t.next}
               </BlockButton>
             ) : heroAsk === "ask" ? (
               <BlockButton primary onClick={finishHero} className="w-full" faceClassName="py-3.5 text-center">
@@ -1326,12 +1342,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               </BlockButton>
             ) : f.done ? (
               next ? (
-                <BlockLink href={`/scenes/${next.number}`} entry="next" primary reading onClick={goNext}>
-                  {teaser ?? "다음 장면"}
+                <BlockLink href={scenePath(next.number, learn)} entry="next" primary reading onClick={goNext}>
+                  {teaser ?? t.nextScene}
                 </BlockLink>
               ) : (
-                <BlockLink href="/" primary onClick={holdForEnding}>
-                  다 해 봤어!
+                <BlockLink href={homePath(learn)} primary onClick={holdForEnding}>
+                  {t.playedAll}
                 </BlockLink>
               )
             ) : (
@@ -1340,14 +1356,14 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                 primary={!unresolved}
                 onClick={() => {
                   const good = scene.base.choices.find((c) => c.verdict === "good");
-                  setRecover(timeCue && good && choice?.verdict !== "good" ? { who: "me", line: good.line, meaning: `(정신 차리고) ${good.meaning}` } : null);
+                  setRecover(timeCue && good && choice?.verdict !== "good" ? { who: "me", line: good.line, roman: good.roman, meaning: t.recover(good.meaning) } : null);
                   sfx.whoosh();
                   f.startTransition();
                 }}
                 className="w-full"
                 faceClassName={unresolved ? "py-3 text-center text-body font-bold" : "py-3.5 text-center"}
               >
-                {unresolved ? "그냥 넘어갈래" : timeCue ? "좋아, 다음!" : "만약에 상황이 바뀐다면?"}
+                {unresolved ? t.letItGo : timeCue ? t.okNext : t.whatIfChanged}
               </BlockButton>
             )}
           </footer>

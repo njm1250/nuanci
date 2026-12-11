@@ -18,6 +18,8 @@ data class CatalogEntry(
 	val relation: String,
 	val place: String,
 	val category: String?,
+	// 이 장면이 가르치는 말. en은 한국어 화면으로 영어를, ko는 영어 화면으로 한국어를 배우는 외국인용 판이다. 목록은 판마다 따로 만든다
+	val learn: String,
 	val stage: JsonNode?,
 	// 고르기 직전 상대가 하는 말. 홈 대표 카드의 장면 그림 위 말풍선에 쓴다
 	val partnerLine: String,
@@ -106,6 +108,7 @@ class SceneCatalog(
 				relation = content.path("relation").asString(""),
 				place = content.path("place").asString(""),
 				category = content.path("category").asString(null),
+				learn = learnOf(content),
 				stage = content.path("base").path("stage").takeUnless { it.isMissingNode },
 				partnerLine = content.path("base").path("partnerLine").asString(""),
 				partnerName = content.path("partnerName").asString(""),
@@ -113,8 +116,10 @@ class SceneCatalog(
 				hash = hash,
 			)
 		}
-		// 화면별 데이터도 내용 해시로 부른다. 장면 하나를 고쳐도 그 화면의 결과가 그대로면 주소도 그대로다
-		val views = mapOf("book" to SceneViews.book(mapper, contents), "reel" to SceneViews.reel(mapper, contents)).mapValues { mapper.writeValueAsString(it.value) }
+		// 화면별 데이터도 내용 해시로 부른다. 장면 하나를 고쳐도 그 화면의 결과가 그대로면 주소도 그대로다.
+		// 표현 모음과 홈 데모는 원래 판(한국어 화면) 화면이라 한국어판 장면을 넣지 않는다
+		val english = contents.filter { learnOf(it) == "en" }
+		val views = mapOf("book" to SceneViews.book(mapper, english), "reel" to SceneViews.reel(mapper, english)).mapValues { mapper.writeValueAsString(it.value) }
 		val viewHashes = views.mapValues { sha256(it.value) }
 		val manifest = mapper.writeValueAsString(mapOf("scenes" to entries, "views" to viewHashes))
 		return Catalog(sha256(manifest), manifest, objects, views.entries.associate { (name, json) -> viewHashes.getValue(name) to json }, entries).also(::keep)
@@ -125,6 +130,8 @@ class SceneCatalog(
 			.query { rs, _ -> rs.getString("scene_id") to rs.getTimestamp("at").toInstant() }
 			.list()
 			.toMap()
+
+	private fun learnOf(content: JsonNode) = content.path("learn").asString("en")
 
 	private fun sha256(text: String): String =
 		MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

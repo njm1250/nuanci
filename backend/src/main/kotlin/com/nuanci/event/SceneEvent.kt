@@ -35,6 +35,8 @@ class SceneEvent(
 	val userId: UUID? = null,
 	@Column(name = "auth_state")
 	val authState: String = "unknown",
+	// 외국인용 한국어판에서 온 이벤트면 ko. 원래 판은 비워 둔다
+	val learn: String? = null,
 )
 
 interface SceneEventRepository : JpaRepository<SceneEvent, Long>

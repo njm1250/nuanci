@@ -1,5 +1,6 @@
-import { quotedIntent } from "@/features/collection/pairs";
-import { TRAP_LABELS, type Choice, type Verdict } from "./types";
+import { useCopy, useLearn } from "@/features/lang/lang";
+import { introOf } from "@/features/lang/intent";
+import { type Choice, type Verdict } from "./types";
 
 // 선택지 번호. 평소에는 테두리만 두고, 지금 고른 줄에만 먹색을 칠해 화면에서 먹색이 한 곳에만 남게 한다
 // 고르기 전 보기에서는 손을 올리면 번호 칸이 먹색으로 뒤집히며 살짝 기운다
@@ -33,29 +34,31 @@ export function heardSaid(choice: Pick<Choice, "tags" | "verdict"> | string) {
 
 // 살짝 기운 채로 찍히는 인상 도장. 픽셀 무대에 맞게 부드럽게 커지지 않고 몇 프레임으로 끊어서 쾅 찍힌다
 export function VerdictStamp({ choice, pop = false, delay = 60 }: { choice: Choice; pop?: boolean; delay?: number }) {
+  const t = useCopy();
   const v = VERDICTS[choice.verdict];
+  const label = t.verdicts[choice.verdict].label;
+  const heard = choice.tags[1] ?? choice.tags[0] ?? t.verdicts[choice.verdict].stamp;
   return (
     <span
       role="img"
-      aria-label={`들린 느낌 ${heardAs(choice)} · ${choice.trap ? `${v.label} · ${TRAP_LABELS[choice.trap]}` : v.label}`}
+      aria-label={t.heardAria(heard, choice.trap ? `${label} · ${t.traps[choice.trap]}` : label)}
       className={`-rotate-3 inline-block border-2 border-ink px-1.5 py-1 font-label-strong text-meta leading-none text-ink outline-2 outline-offset-1 outline-ink ${v.color} ${pop ? "animate-stamp" : ""}`}
       style={pop ? { animationDelay: `${delay}ms` } : undefined}
     >
-      {heardAs(choice)}
+      {heard}
     </span>
   );
 }
 
 // 세 말을 다 들어 본 뒤의 한 장: 같은 마음이 말마다 어떻게 들렸는지 도장 셋을 나란히 둔다
-const COUNT_WORDS = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱"];
-
 export function HeardTrio({ intent, choices }: { intent: string; choices: Choice[] }) {
-  const count = COUNT_WORDS[choices.length] ?? String(choices.length);
+  const t = useCopy();
+  const learn = useLearn();
   return (
     <div data-trio className="blk-frame blk-strong mt-3 scroll-mt-3 animate-rise">
       <div className="blk bg-card-raised px-4 py-3.5 text-ink">
-        <p className="text-note text-ink-muted">같은 마음도 {count} 가지로 들려요</p>
-        <p className="mt-0.5 text-body font-bold leading-snug">{quotedIntent(intent)}</p>
+        <p className="text-note text-ink-muted">{t.trio(choices.length)}</p>
+        <p className="mt-0.5 text-body font-bold leading-snug">{introOf(intent, learn)}</p>
         <ul className="mt-3 space-y-2.5">
           {choices.map((c, i) => (
             <li key={c.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -71,19 +74,15 @@ export function HeardTrio({ intent, choices }: { intent: string; choices: Choice
   );
 }
 
-// 실제 대화에서 낼 사고의 크기. 모든 틀린 말이 큰 사고처럼 보이면 말하기가 무서워져서, 그냥 넘어가는 실수와 진짜 오해를 갈라 준다
-const STAKES = {
-  small: "대부분 알아듣고 넘어가요",
-  big: "진짜 오해가 생길 수 있어요",
-} as const;
-
+// 실제 대화에서 낼 사고의 크기. 모든 틀린 말이 큰 사고처럼 보이면 말하기가 무서워져서, 그냥 넘어가는 실수와 진짜 오해를 갈라 준다.
 // 글자만 둔다. 앞에 붙이던 칸 세 개(오해 가능성 눈금)는 처음 보는 사람이 무엇을 재는지 몰랐다(12/04). 문장이 이미 크기를 말한다
 export function StakesNote({ stakes, plain = false }: { stakes: "small" | "big"; plain?: boolean }) {
-  if (plain) return <span className="text-meta text-ink-subtle">· {STAKES[stakes]}</span>;
-  return <span className="block text-meta text-ink-subtle">{STAKES[stakes]}</span>;
+  const t = useCopy();
+  if (plain) return <span className="text-meta text-ink-subtle">· {t.stakes[stakes]}</span>;
+  return <span className="block text-meta text-ink-subtle">{t.stakes[stakes]}</span>;
 }
 
 // 맞고 틀림은 결과의 주인공이 아니라서 맨 아래 줄에 작은 글자로만 둔다. 앞에 붙이던 판정 색 칸은 뜻을 알 수 없어 뺐다(색은 도장이 맡는다)
 export function VerdictNote({ choice }: { choice: Choice }) {
-  return <span className="text-meta text-ink-subtle">{VERDICTS[choice.verdict].label}</span>;
+  return <span className="text-meta text-ink-subtle">{useCopy().verdicts[choice.verdict].label}</span>;
 }

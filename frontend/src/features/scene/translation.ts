@@ -32,3 +32,33 @@ export function toggleTranslation() {
   } catch {}
   listeners.forEach((l) => l());
 }
+
+// 한국어판의 읽기 도움(한국어 대사의 로마자와 영어 뜻). 한글을 막 뗀 사람이 많아 기본은 켜 두고, 끄면 기기에 기억한다
+const KOREAN_AIDS_KEY = "nuanci.ko.aids";
+const aidsListeners = new Set<() => void>();
+
+function aidsSnapshot() {
+  try {
+    return localStorage.getItem(KOREAN_AIDS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function useKoreanAidsOn() {
+  return useSyncExternalStore(
+    (on) => {
+      aidsListeners.add(on);
+      return () => aidsListeners.delete(on);
+    },
+    aidsSnapshot,
+    () => true,
+  );
+}
+
+export function toggleKoreanAids() {
+  try {
+    localStorage.setItem(KOREAN_AIDS_KEY, aidsSnapshot() ? "off" : "on");
+  } catch {}
+  aidsListeners.forEach((l) => l());
+}

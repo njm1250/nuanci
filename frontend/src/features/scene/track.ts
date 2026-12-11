@@ -78,6 +78,12 @@ export function captureSource(): Source {
   return found;
 }
 
+// 지금 화면이 어느 판인지. 외국인용 한국어판(ko)이면 모든 이벤트에 붙여 원래 판 지표와 나눠 센다. 화면의 LearnProvider가 정한다
+let eventLearn: "en" | "ko" = "en";
+export function setEventLearn(learn: "en" | "ko") {
+  eventLearn = learn;
+}
+
 // 이용 이벤트를 보낸다. 로그인 상태는 서버에서 쿠키로 확인한다. 실패해도 화면 진행을 막지 않는다
 export function sendEvent(body: Record<string, unknown>) {
   try {
@@ -85,7 +91,7 @@ export function sendEvent(body: Record<string, unknown>) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // 자동화 도구로 움직이는 브라우저(navigator.webdriver)는 서버가 봇으로 나눠 지표에서 뺀다
-      body: JSON.stringify({ ...body, ...captureSource(), visitorId: visitorId(), automated: navigator.webdriver === true }),
+      body: JSON.stringify({ ...body, ...(eventLearn === "ko" ? { learn: "ko" } : {}), ...captureSource(), visitorId: visitorId(), automated: navigator.webdriver === true }),
       keepalive: true,
     }).catch(() => {});
   } catch {}
