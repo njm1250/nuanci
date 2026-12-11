@@ -27,7 +27,20 @@ const RENAMED: Partial<Record<AccessoryId, AccessoryId | null>> = {
   beanie: null,
   flower: null,
 };
-const renamed = (wear: AccessoryId[]) => wear.flatMap((id) => (id in RENAMED ? (RENAMED[id] ? [RENAMED[id]!] : []) : [id]));
+// 새 아이템은 하트 안경(얼굴)만 빼고 모두 머리 자리라, 예전에 모자+목도리처럼 다른 자리에 같이 쓰던 것이 머리 둘로 바뀐다.
+// 서버는 한 자리에 둘을 거절하고(머리색을 바꿔도 계정에 저장되지 않았다) 받은 보상은 그대로 두므로, 쓰는 것만 앞의 하나로 줄인다
+const renamed = (wear: AccessoryId[]) => {
+  let head = false;
+  return wear.flatMap((id) => {
+    if (!(id in RENAMED)) return [id];
+    const to = RENAMED[id];
+    if (!to) return [];
+    if (to === "heart-glasses") return [to];
+    if (head) return [];
+    head = true;
+    return [to];
+  });
+};
 
 // 아이템을 하나만 쓰던 때 저장한 accessory를 wear 목록으로 바꾼다
 function normalize(raw: Partial<Avatar> & { accessory?: AccessoryId | null }): Avatar {
