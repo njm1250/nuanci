@@ -20,7 +20,6 @@ import { HeroAsk, heroAsked, markHeroAsked } from "@/features/avatar/hero-ask";
 import { HeroLookPicker } from "@/features/avatar/hero-look-picker";
 import { currentAvatar, setAvatar } from "@/features/avatar/avatar";
 import { useAccount } from "@/features/account/account";
-import { PartnerFace } from "@/features/stage/partner-face";
 import { useBubbleScale } from "@/features/stage/stage-px";
 import type { AccessoryId, StageSpec, Worn } from "@/features/stage/types";
 import { ANSWER_FACE, BlockButton, BlockLink, Expand, Panel, SwitchTrack } from "./block-ui";
@@ -1035,15 +1034,11 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
         </div>
           <div className="mt-4 hidden min-h-16 w-full items-center gap-3 bg-ink text-fg md:flex">
             {heroAsk !== "ask" && (
-              <>
-                <span className="shrink-0">
-                  <PartnerFace partner={spec.partner} expression={partnerReacts && !wrapped ? stageChoice?.expression : stageSituation.partnerIdle.expression} size={48} />
-                </span>
-                <div>
-                  <p className="mb-1 font-label text-ui text-fg">{scene.partnerName} · {scene.relation}</p>
-                  <p className="text-body leading-snug text-fg-muted"><NowLast text={stageSituation.context} /></p>
-                </div>
-              </>
+              // 상대 얼굴은 바로 위 무대에 크게 있으니 이름과 상황만 둔다
+              <div>
+                <p className="mb-1 font-label text-ui text-fg">{scene.partnerName} · {scene.relation}</p>
+                <p className="text-body leading-snug text-fg-muted"><NowLast text={stageSituation.context} /></p>
+              </div>
             )}
           </div>
         </div>
@@ -1196,7 +1191,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                   <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                                 )}
                                 <span className="relative block">
-                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} partner={spec.partner} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
+                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
                                   {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                   {cardRevealed && (
                                     <span className="mt-2 block animate-fade border-t border-line md:mt-3">

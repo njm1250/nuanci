@@ -33,7 +33,8 @@ export function heardSaid(choice: Pick<Choice, "tags" | "verdict"> | string) {
 }
 
 // 살짝 기운 채로 찍히는 인상 도장. 픽셀 무대에 맞게 부드럽게 커지지 않고 몇 프레임으로 끊어서 쾅 찍힌다
-export function VerdictStamp({ choice, pop = false, delay = 60 }: { choice: Choice; pop?: boolean; delay?: number }) {
+// big: 결과 카드에서 쓰는 크기. 넓은 화면에서는 무대가 크니 도장도 한 단계 키운다
+export function VerdictStamp({ choice, pop = false, delay = 60, big = false }: { choice: Choice; pop?: boolean; delay?: number; big?: boolean }) {
   const t = useCopy();
   const v = VERDICTS[choice.verdict];
   const label = t.verdicts[choice.verdict].label;
@@ -42,7 +43,7 @@ export function VerdictStamp({ choice, pop = false, delay = 60 }: { choice: Choi
     <span
       role="img"
       aria-label={t.heardAria(heard, choice.trap ? `${label} · ${t.traps[choice.trap]}` : label)}
-      className={`-rotate-3 inline-block border-2 border-ink px-1.5 py-1 font-label-strong text-meta leading-none text-ink outline-2 outline-offset-1 outline-ink ${v.color} ${pop ? "animate-stamp" : ""}`}
+      className={`-rotate-3 inline-block border-2 border-ink px-1.5 py-1 font-label-strong text-meta leading-none text-ink outline-2 outline-offset-1 outline-ink ${big ? "md:px-2 md:py-1.5 md:text-ui" : ""} ${v.color} ${pop ? "animate-stamp" : ""}`}
       style={pop ? { animationDelay: `${delay}ms` } : undefined}
     >
       {heard}
@@ -80,9 +81,4 @@ export function StakesNote({ stakes, plain = false }: { stakes: "small" | "big";
   const t = useCopy();
   if (plain) return <span className="text-meta text-ink-subtle">· {t.stakes[stakes]}</span>;
   return <span className="block text-meta text-ink-subtle">{t.stakes[stakes]}</span>;
-}
-
-// 판정은 들린 뜻 옆에 작은 글자로만 둔다.
-export function VerdictNote({ choice }: { choice: Choice }) {
-  return <span className="text-meta text-ink-muted">{useCopy().verdicts[choice.verdict].label}</span>;
 }

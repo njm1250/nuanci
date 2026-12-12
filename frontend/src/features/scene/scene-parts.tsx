@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PartnerFace } from "@/features/stage/partner-face";
-import type { StageSpec } from "@/features/stage/types";
 import { spoken } from "@/features/collection/pairs";
 import { Mascot } from "@/features/mascot/mascot";
 import { SpeakerTag } from "./block-ui";
@@ -11,7 +9,7 @@ import { sfx, toggleSound, useSoundEnabled } from "./sfx";
 import { useCopy } from "@/features/lang/lang";
 import { type Choice, type Expression } from "./types";
 import { BoldQuoted } from "./emphasis";
-import { heardAs, Num, VerdictNote, VerdictStamp } from "./verdict";
+import { heardAs, Num, VerdictStamp } from "./verdict";
 import { WaitDots } from "./run-ui";
 
 // 검수 미리보기에서만 보이는 함정 유형 표시
@@ -162,7 +160,6 @@ export function ResultBody({
   retry = false,
   whyDelay = 0,
   intent,
-  partner,
 }: {
   // 아직 통하는 말을 못 찾았을 때 나머지 보기의 안내를 '이렇게 말해 보기'로 바꾼다
   retry?: boolean;
@@ -172,7 +169,6 @@ export function ResultBody({
   friend?: boolean;
   // 지금 펼친 카드에서 "하고 싶던 말 → 들린 느낌" 줄을 만드는 데 쓴다
   intent?: string;
-  partner?: StageSpec["partner"];
   // 무대에서 상대가 아직 반응하기 전. 반응·인상·해설을 비워 두고 무대에 눈이 가게 한다. 반응이 뜨면 인상과 해설은 한 박자 뒤에 온다
   waiting?: boolean;
   partnerName?: string;
@@ -195,17 +191,14 @@ export function ResultBody({
   const heardAt = 0;
   // 속마음 "화이팅! 하고 힘을 실어 주고 싶다"에서 따옴말만
   const said = intent && spoken(intent);
-  // 판정은 내가 고른 말 옆에 붙인다. 긴 대사일 때만 판정을 다음 줄로 내린다.
+  // 판정은 도장 색과 글자가 맡는다. 표정은 바로 위 무대가 크게 보여 주니 카드에 다시 그리지 않는다
   if (active)
     return (
       <span className="block">
         <span className="flex items-center gap-3">
           <Num n={n} dark />
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center justify-between gap-x-3">
-              <span className="font-line text-say leading-snug md:text-display-sm">{choice.line}</span>
-              {!waiting && <VerdictNote choice={choice} />}
-            </span>
+            <span className="block font-line text-say leading-snug md:text-display-sm">{choice.line}</span>
             {showMeaning && <ChoiceAids choice={choice} />}
           </span>
           {showTrap && <TrapChip choice={choice} />}
@@ -219,19 +212,16 @@ export function ResultBody({
         {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
         {!waiting && (
           <span key={`heard-${verdictKey}`} className="mt-2 block animate-fade md:mt-3">
-            <span className="flex items-center gap-3 bg-surface px-3 py-2 md:p-4">
-              {partner && <PartnerFace partner={partner} expression={choice.expression} size={48} />}
-              <span className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.5">
-                {said && (
-                  <>
-                    <span className="text-meta text-ink-muted">{t.meant}</span>
-                    <span className="text-ui font-semibold leading-snug">{said}</span>
-                  </>
-                )}
-                <span className="text-meta text-ink-muted">{t.heard}</span>
-                <span className="flex min-w-0">
-                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                </span>
+            <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 bg-surface px-3 py-2.5 md:gap-x-4 md:gap-y-3 md:px-4 md:py-3.5">
+              {said && (
+                <>
+                  <span className="text-meta text-ink-muted md:text-ui">{t.meant}</span>
+                  <span className="text-ui font-semibold leading-snug md:text-title">{said}</span>
+                </>
+              )}
+              <span className="text-meta text-ink-muted md:text-ui">{t.heard}</span>
+              <span className="flex min-w-0">
+                <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} big />
               </span>
             </span>
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
