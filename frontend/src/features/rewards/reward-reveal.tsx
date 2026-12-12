@@ -106,7 +106,6 @@ export function RewardCard({
   const open = () => {
     const reveal = () => {
       sfx.boxOpen();
-      sfx.reward(0.05);
       setShaking(false);
       setOpened(true);
       onOpened?.(item.id);
