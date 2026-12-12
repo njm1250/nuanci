@@ -9,6 +9,7 @@ import { CAST, HEROES } from "./cast";
 import { DecorPieces, decorAt } from "./decor";
 import { StaticBatch } from "./static-batch";
 import { Figure, headTop } from "./figure";
+import { UploadDesk, type UploadPhase } from "./upload-desk";
 import { plateFailed, sprite, SpriteDecor, SpriteFigure, SpritePlate, spriteLoadsPending, usePlate, useSpritesOn } from "./sprite-figure";
 import { useReactionLightOn } from "./stage-light";
 import { C, shade, warmTone } from "./palette";
@@ -413,6 +414,7 @@ function Backdrop({ wall, floor = C.floor, indoor }: { wall: string; floor?: str
 }
 
 export type StageState = {
+  upload?: UploadPhase;
   meMotion?: Motion;
   meKey?: number;
   meProp?: PropId;
@@ -761,6 +763,7 @@ export function PixelStage({
             prop={partnerProp}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
+            talkMouth={!!state?.partnerSpeaks}
             talkKey={lineKey(partnerSpoken)}
             talkLine={partnerSpoken}
             voice="partner"
@@ -771,6 +774,9 @@ export function PixelStage({
           partnerFigure
         )}
         </group>
+        {plate && state?.upload && !shot && (
+          <UploadDesk key={state.talkKey} plate={plate.meta} phase={state.upload} reduced={!!reduced} />
+        )}
       </Canvas>
 
       {state?.cutIn && (
