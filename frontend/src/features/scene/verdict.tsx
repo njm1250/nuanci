@@ -3,11 +3,11 @@ import { introOf } from "@/features/lang/intent";
 import { type Choice, type Verdict } from "./types";
 
 // 선택지 번호. 평소에는 테두리만 두고, 지금 고른 줄에만 먹색을 칠해 화면에서 먹색이 한 곳에만 남게 한다
-// 고르기 전 보기에서는 손을 올리면 번호 칸이 먹색으로 뒤집히며 살짝 기운다
+// 고르기 전 보기에서는 손을 올리면 번호 칸에 핑크색이 들어오며 살짝 기운다
 export function Num({ n, dark = false, hover = false }: { n: number; dark?: boolean; hover?: boolean }) {
   return (
     <span
-      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-line text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink-fixed group-hover:text-white group-focus-visible:bg-ink-fixed group-focus-visible:text-white" : ""}`}
+      className={`grid size-6 shrink-0 place-items-center font-label-strong text-ui transition-transform duration-fast md:size-8 ${dark ? "bg-ink text-fg" : "bg-surface-strong text-ink"} ${hover ? "group-hover:-rotate-6 group-hover:bg-pink group-hover:text-ink-fixed group-focus-visible:bg-pink group-focus-visible:text-ink-fixed" : ""}`}
     >
       {n}
     </span>

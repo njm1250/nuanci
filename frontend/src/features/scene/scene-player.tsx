@@ -23,7 +23,7 @@ import { useAccount } from "@/features/account/account";
 import { PartnerFace } from "@/features/stage/partner-face";
 import { useBubbleScale } from "@/features/stage/stage-px";
 import type { AccessoryId, StageSpec, Worn } from "@/features/stage/types";
-import { BlockButton, BlockLink, Expand, Panel, SwitchTrack } from "./block-ui";
+import { ANSWER_FACE, BlockButton, BlockLink, Expand, Panel, SwitchTrack } from "./block-ui";
 import { coreChoiceIds, shuffleChoices } from "./choice-order";
 import { BEAT_AT, MochiCameo, PUNCH_AT, PUNCH_HOLD, PUNCH_SOUND_MS, Subtitle, type EndingStep } from "./ending";
 import { ImagineBubble } from "./imagine-bubble";
@@ -47,7 +47,7 @@ import { replyMessage, shareMessage, useReducedMotion, useSceneFlow, useShare } 
 import { BoldQuoted, NowLast } from "./emphasis";
 import { TrapChip, BURSTS, SoundToggle, MochiAsk, Caret, MIN_PICKS, usePickStats, ResultBody, PickMeta, LineAids } from "./scene-parts";
 import { REACT_AFTER, REACT_AFTER_IMAGINE, STREAK_DELAY, AFTER_STREAK, PRIZE_MS, stagePrize, PrizeNote, WrapUp } from "./wrap-up";
-import { beatMs, BeatDots, LeadRecap } from "./beat-log";
+import { beatMs, BeatDots, BeatLog, LeadRecap } from "./beat-log";
 import { spoken } from "@/features/collection/pairs";
 import { recordVoice } from "@/features/progression/voice";
 import { FEATURES } from "@/features/site/lean";
@@ -407,6 +407,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   // 이미 들어 본 보기를 다시 누른 것인지. 자주 보는 연출일수록 짧게 한다
   const [heard, setHeard] = useState<Record<string, string[]>>({ base: [], followUp: [] });
   const heardIds = heard[step];
+  const compareId = heardIds.find((id) => id !== choice?.id);
+  const compare = situation.choices.find((c) => c.id === compareId);
   const [repeatView, setRepeatView] = useState(false);
   // 고른 말을 주인공이 소리 내어 말하면(음성이 있을 때) 그 말이 끝난 뒤에 상대가 반응한다
   const meSaysMs = stageChoice && !endingOn && !beat && !wrapped ? voiceMs("me", stageChoice.line) : 0;
@@ -843,8 +845,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     <div className="flex min-h-dvh justify-center overflow-x-clip bg-page break-keep [overflow-wrap:anywhere] text-fg">
       {/* 태블릿에서도 무대와 문제를 나란히 둔다. 오른쪽에 고정 폭을 주면 768px에서 무대가 184px까지 줄어든다 */}
       {/* 다음 장면으로 넘어오면 화면이 뚝 바뀌지 않고 아래에서 살짝 올라온다(쇼츠의 다음 영상처럼) */}
-      <main style={STAGE_VARS} className="relative flex h-dvh animate-rise w-full max-w-[480px] flex-col bg-page md:grid md:max-w-[1360px] md:grid-cols-2 min-[64rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,max-content)] md:content-start md:gap-x-5 md:px-5 min-[64rem]:gap-x-10 min-[64rem]:px-8">
-        {/* 모바일은 머리줄과 무대를 검은 띠로 묶고, 데스크톱은 다른 화면처럼 머리줄만 화면 너비로 검게 둔다 */}
+      <main style={STAGE_VARS} className="relative flex h-dvh animate-rise w-full max-w-[480px] flex-col bg-page md:grid md:max-w-[1360px] md:grid-cols-2 min-[64rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-10 md:px-5 min-[64rem]:gap-x-16 min-[64rem]:px-8 lg:gap-x-20 lg:px-10">
+        {/* 머리줄과 무대는 한 색으로 이어지고, 문제와 해설은 종이 바탕에서 읽는다 */}
         <div className="shrink-0 md:contents">
         <header className="relative isolate flex h-14 shrink-0 items-center gap-2 bg-ink px-4 font-label text-ui text-fg md:col-span-2 md:h-16 md:bg-transparent md:px-0 md:before:absolute md:before:inset-y-0 md:before:left-1/2 md:before:-z-10 md:before:w-screen md:before:-translate-x-1/2 md:before:bg-ink">
           {/* 다른 화면 머리줄과 같은 마크+글자 로고. 누르면 홈으로 간다(LogoLink) */}
@@ -859,7 +861,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
               <span aria-hidden className="block h-[22px] w-[89px] max-md:hidden [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: wordmarkSvg() }} />
             </LogoLink>
           )}
-          <h1 className="min-w-0 truncate font-bold text-fg md:text-title">{scene.title}</h1>
+          <h1 className="min-w-0 truncate font-bold text-fg md:sr-only">{scene.title}</h1>
           {/* 개발자 팩은 몇 화인지 대신 PR이 지금 어느 단계인지 보여 준다 */}
           {packStep !== undefined && <PrStatus step={packStep} />}
           {/* 끝이 어디인지 처음부터 보이게, 세 장면 중 몇 번째인지 둔다 */}
@@ -878,16 +880,17 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
           </div>
         </header>
 
-        <div className="md:self-start md:pt-5">
-          {/* 데스크톱은 상황 한 줄을 무대 바로 위에 둔다. 대사가 흐르는 동안 읽을 것(상황·대사·자막)이 전부 왼쪽에 있어야 눈이 오른쪽 칸과 무대를 오가지 않는다.
-              한 줄짜리 질문에서는 상황과 Mochi의 말풍선 아래로 무대와 첫 보기가 나란히 시작한다.
-              무대 띠(bg-ink) 안에 두면 글자가 흰색으로 바뀌어서 띠 밖에 둔다 */}
-          <p className="mb-3 hidden min-h-12 items-center text-body leading-snug text-fg-muted md:flex"><span>{heroAsk !== "ask" && <NowLast text={stageSituation.context} />}</span></p>
-        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : closeUp ? () => setCutOutKey(stageKey) : undefined} className="shrink-0 bg-ink md:bg-transparent md:pb-8">
+        {/* 화면이 넓으면 제목, 무대, 상황 설명을 한 컷으로 묶는다. 짧은 창에서는 무대 폭도 같이 줄여 인물이 잘리지 않게 한다. */}
+        <div className="relative isolate md:flex md:min-h-0 md:flex-col md:items-center md:justify-center md:[&>*]:max-w-[max(18rem,calc((100dvh-16rem)*1.4))] md:before:absolute md:before:inset-y-0 md:before:-right-5 md:before:-z-10 md:before:w-screen md:before:bg-ink min-[64rem]:before:-right-8 lg:before:-right-10">
+          <div className="mb-3 hidden w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-ink text-fg md:flex">
+            <span aria-hidden className="font-poster text-display-sm leading-tight lg:text-display">{scene.title}</span>
+            <span className="flex items-center gap-1.5 text-ui text-fg-muted"><MapPin />{scene.place}</span>
+          </div>
+        <div ref={stageBox} onClick={leading ? nextBeat : choice && !wrapped && (!partnerReacts || speaking) ? skipReaction : closeUp ? () => setCutOutKey(stageKey) : undefined} className="w-full shrink-0 bg-ink">
           <Panel>
             {/* 모바일 무대는 세로로 길게 둔다. 카메라 배율은 무대 너비로 정해져서 인물 크기는 그대로고 방이 위아래로 더 보인다.
                 무대 아래쪽 바닥은 아래 글 칸이 덮으며 올라온다(STAGE_TUCK). 데스크톱은 4:3 그대로다 */}
-            <div ref={stageSize} style={{ "--stage-px": bubbleScale, "--stage-line": `${bubbleScale}px` } as React.CSSProperties} className="relative h-[var(--stage-h)] w-full overflow-hidden md:aspect-square md:h-auto md:max-h-[calc(100dvh-10rem)] min-[64rem]:aspect-[4/3]">
+            <div ref={stageSize} style={{ "--stage-px": bubbleScale, "--stage-line": `${bubbleScale}px` } as React.CSSProperties} className="relative h-[var(--stage-h)] w-full overflow-hidden md:aspect-square md:h-auto md:max-h-[max(12rem,calc(100dvh-16rem))] min-[64rem]:aspect-[4/3]">
               <Stage
                 spec={spec}
                 reduced={reduced}
@@ -1030,16 +1033,29 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             </div>
           </Panel>
         </div>
+          <div className="mt-4 hidden min-h-16 w-full items-center gap-3 bg-ink text-fg md:flex">
+            {heroAsk !== "ask" && (
+              <>
+                <span className="shrink-0">
+                  <PartnerFace partner={spec.partner} expression={partnerReacts && !wrapped ? stageChoice?.expression : stageSituation.partnerIdle.expression} size={48} />
+                </span>
+                <div>
+                  <p className="mb-1 font-label text-ui text-fg">{scene.partnerName} · {scene.relation}</p>
+                  <p className="text-body leading-snug text-fg-muted"><NowLast text={stageSituation.context} /></p>
+                </div>
+              </>
+            )}
+          </div>
         </div>
         </div>
 
-        {/* 데스크톱 오른쪽 칸은 내용만큼만 길어지고, 짧으면 버튼을 무대 아래 끝선에 맞춘다. 화면보다 길어질 때만 글 영역이 스크롤된다 */}
+        {/* 답하기 전에는 질문과 보기를 무대 가운데에 맞춘다. 긴 결과와 다음 버튼은 각각 위, 아래에 고정한다. */}
         <div className="contents md:col-start-2 md:row-start-2 md:flex md:min-h-0 md:flex-col">
         {/* 데스크톱에서는 오른쪽 패널만 따로 스크롤된다. 위아래 끝을 흐리게 해서 더 있다는 걸 보여 주고, 스크롤바 자리를 미리 비워 글이 옆으로 밀리지 않게 한다 */}
         <section
           ref={scroller}
           onClick={leading ? nextBeat : undefined}
-          className={`scroll-area relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-3 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-2 md:pt-5 md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
+          className={`scroll-area relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden border-t-2 border-fg bg-page px-4 pb-8 pt-3 [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] md:flex-initial md:border-t-0 md:bg-transparent md:px-2 md:pt-6 ${!choice && !wrapped && phase !== "transition" ? "md:my-auto" : ""} md:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] ${STAGE_TUCK}`}
         >
           {phase === "transition" && timeCue ? (
             <p key="time" className="animate-rise pt-6 text-center font-poster text-display-sm text-fg">
@@ -1091,41 +1107,31 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
             // 고르기 전에는 상황과 질문, 고른 뒤에는 내 말과 결과를 먼저 읽는다.
             <div key={`turn-${phase}`} className={leading ? "min-h-full cursor-pointer" : undefined}>
               {!choice && mobileContext}
-              {/* 상대 말은 무대 말풍선, 하고 싶은 말은 내 머리 위 생각 풍선에 있다. 아래에는 Mochi의 한마디와 보기만 둬서 고르기 전에 읽을 덩어리를 줄인다 */}
+              {leading && beat && (
+                <div key={leadIdx} className="mt-6 border-t border-line pt-5 md:hidden">
+                  <BeatLog beats={[beat]} partnerName={scene.partnerName} translate={subtitlesOn} />
+                </div>
+              )}
               <div className={leading ? "hidden md:block" : undefined} onClick={leading ? (e) => e.stopPropagation() : undefined}>
                 {!choice && (
-                  <MochiAsk className="mt-3 md:mt-0">
+                  <MochiAsk prompt={!leading && !fl} className="mt-3 md:mt-0">
                     {leading ? t.watchFirst : fl ? (
                       FREE_MOCHI[fl.outcome](fl.choiceId ? shown.findIndex((c) => c.id === fl.choiceId) + 1 : 0)
                     ) : (
                       <>
-                        {friendOn && t.friendQuiz}
-                        <strong className="text-title font-normal">{introOf(situation.intent, learn)}</strong>{" "}
-                        {t.askHow}
+                        {friendOn && <span className="block text-body">{t.friendQuiz}</span>}
+                        <strong className="block font-poster text-display-sm font-normal leading-tight md:text-display lg:text-display-lg max-md:[@media(min-height:48rem)]:text-display">{spoken(situation.intent)}</strong>
+                        <span className="mt-0.5 block text-body font-semibold text-fg-muted md:mt-1">{t.askHow}</span>
                       </>
                     )}
                   </MochiAsk>
                 )}
                 {leading ? (
                   <>
-                    {/* 데스크톱에서 대사가 흐르는 동안 오른쪽 칸이 비어 보이지 않게, 이 장면의 상대를 이름표처럼 보여 준다.
-                        제목은 머리줄에 이미 있어 다시 쓰지 않고, 몇 번째 대사인지는 칸 막대로, 넘기는 키는 버튼 안에 붙인다 */}
-                    {/* 대사가 흐르는 동안 이 칸의 주인공은 지금 말하는 상대다. 이름표를 먼저 두고, 건너뛰기(바로 고르기)는 그 아래 보조 버튼으로 낮춘다.
-                        오른쪽 칸의 상자 사이는 보기 목록과 같은 10px로 맞춘다 */}
+                    {/* 무대 아래에 인물 정보가 있으므로 이 칸에는 지금 하는 말 한 줄과 대화 진행만 남긴다. */}
                     <Panel className="mt-3">
-                      <div className="flex items-center gap-3.5 p-3.5 text-ink">
-                        <span className="grid size-16 shrink-0 place-items-end justify-center overflow-hidden border-2 border-ink bg-stage-sky">
-                          <PartnerFace partner={spec.partner} expression={stageSituation.partnerIdle.expression} size={56} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-title font-bold leading-tight">{scene.partnerName}</p>
-                          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-note text-ink-subtle">
-                            <span className="shrink-0">{scene.relation}</span>
-                            <span aria-hidden>·</span>
-                            <MapPin />
-                            <span className="truncate">{scene.place}</span>
-                          </p>
-                        </div>
+                      <div className="min-h-24 px-4 py-5">
+                        {beat && <BeatLog key={leadIdx} beats={[beat]} partnerName={scene.partnerName} translate={subtitlesOn} />}
                       </div>
                       <div className="flex items-center justify-between gap-2 border-t border-line py-1 pl-3.5 pr-2 text-ink">
                         <span role="img" aria-label={t.lineOf(Math.min(leadIdx + 1, lead.length), lead.length)} className="flex items-center gap-1">
@@ -1146,7 +1152,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                     </BlockButton>
                   </>
                 ) : (
-                  <ul className={`space-y-2.5 ${choice ? "" : "mt-3"}`}>
+                  <ul className={`space-y-2.5 ${choice ? "" : "mt-3 md:mt-6"}`}>
                     {freeFirst && freeSlot}
                     {/* 고른 뒤에는 방금 고른 말의 결과 카드를 맨 위에 두고, 나머지 보기는 그 아래에 원래 번호 그대로 둔다. 결과가 위 보기들 아래로 밀려 화면 밖에서 잘렸다 */}
                     {(choice ? [...shown.filter((x) => x.id === choice.id), ...shown.filter((x) => x.id !== choice.id)] : shown).map((c) => {
@@ -1165,10 +1171,10 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                         onBlur={() => setTryId((t) => (t === c.id ? null : t))}
                       >
                         {!choice ? (
-                          <BlockButton onClick={() => play(c)} className="group w-full text-left" faceClassName="flex items-center gap-3">
+                          <BlockButton onClick={() => play(c)} className="group w-full text-left" faceClassName={ANSWER_FACE}>
                             <Num n={i + 1} hover />
                             <span className="min-w-0 flex-1">
-                              <span className="block font-line text-say leading-snug">{c.line}</span>
+                              <span className="block font-line text-say leading-snug md:text-display-sm">{c.line}</span>
                               {/* 고르기 전에는 보기의 뜻을 띄우지 않는다. 판단할 문장의 뜻이 곧 답의 힌트라서다. 뜻 스위치는 상대 대사만 연다.
                                   한국어판은 세 보기의 영어 뜻이 모두 하고 싶은 말과 같아서 보기마다 되풀이하지 않는다(Mochi 질문에 한 번 있다).
                                   보기 칸에는 소리를 따라갈 로마자만 붙여, 작은 폰에서도 보기 셋이 한 화면에 들어오게 한다 */}
@@ -1183,17 +1189,17 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                         ) : c.id === choice.id ? (
                           <>
                             <Panel className="blk-strong">
-                              <div className="relative overflow-hidden px-3 pb-1 pt-3 md:px-4 md:pt-4" aria-current="true">
+                              <div className="relative overflow-hidden px-3 pt-2.5 md:px-4 md:pb-1 md:pt-4" aria-current="true">
                                 {/* 판정 색은 도장이 찍히는 순간 같이 깔린다. 색이 내용보다 먼저 오면 빈 덩어리처럼 보인다 */}
                                 {/* 판정 색은 찍히는 순간 한 번 번쩍이고 남지 않는다. 오답 빨강이 옅게 깔리면 누르는 핑크처럼 보였다 */}
                                 {cardRevealed && !reduced && (
                                   <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                                 )}
                                 <span className="relative block">
-                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
+                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} partner={spec.partner} compare={compare} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
                                   {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                   {cardRevealed && (
-                                    <span className="mt-3 block animate-fade border-t border-line">
+                                    <span className="mt-2 block animate-fade border-t border-line md:mt-3">
                                       {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
                                       {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
                                       <Expand as="span" open={detailOpen}>

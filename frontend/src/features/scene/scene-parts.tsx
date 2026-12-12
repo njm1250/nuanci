@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PartnerFace } from "@/features/stage/partner-face";
+import type { StageSpec } from "@/features/stage/types";
+import { spoken } from "@/features/collection/pairs";
 import { Mascot } from "@/features/mascot/mascot";
 import { SpeakerTag } from "./block-ui";
 import { ReactionFace } from "./reaction-face";
@@ -83,7 +86,7 @@ export function Question({ name, line, intent, className = "" }: { name: string;
 
 // Mochi가 옆에서 말을 거는 한 줄. 반말 안내가 서비스 말투가 아니라 고양이 말로 들리게 한다(메뉴의 "어디로 갈까?"와 같은 모양).
 // 말풍선 글자는 도트 제목 글꼴이라 안내문이 아니라 게임 속 캐릭터 대사로 읽힌다
-export function MochiAsk({ children, className = "", cheer = 0, cheerTwice = false }: { children: React.ReactNode; className?: string; cheer?: number; cheerTwice?: boolean }) {
+export function MochiAsk({ children, className = "", prompt = false, cheer = 0, cheerTwice = false }: { children: React.ReactNode; className?: string; prompt?: boolean; cheer?: number; cheerTwice?: boolean }) {
   const t = useCopy();
   const [hop, setHop] = useState(0);
   // cheer가 오를 때마다(다른 반응을 하나 더 들었을 때) 한 번, 다 모았을 때는 두 번 뛴다. 눌렀을 때와 같은 동작이라 새 그림 없이 곁반응이 된다
@@ -93,14 +96,18 @@ export function MochiAsk({ children, className = "", cheer = 0, cheerTwice = fal
     if (cheer > lastCheer) setHop((n) => n + 1);
   }
   return (
-    <div className={`flex items-end gap-2 ${className}`}>
+    <div className={`flex ${prompt ? "flex-row-reverse items-center gap-3" : "items-end gap-2"} ${className}`}>
       {/* 누르면 제자리에서 콩 뛴다. 그냥 장식이지만 눌러 보는 사람에게 작은 대답이 된다 */}
-      <button type="button" aria-label={t.petMochi} onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="-m-1 grid min-h-11 min-w-11 shrink-0 items-end justify-items-center p-1">
-        <Mascot key={hop} scale={2} className={`origin-bottom ${hop ? (cheerTwice ? "animate-mochi-hop-twice" : "animate-mochi-hop") : ""}`} />
+      <button type="button" aria-label={t.petMochi} onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="grid min-h-11 min-w-11 shrink-0 items-end justify-items-center">
+        <Mascot key={hop} scale={prompt ? 3 : 2} className={`origin-bottom ${prompt ? "md:w-16 md:h-auto" : ""} ${hop ? (cheerTwice ? "animate-mochi-hop-twice" : "animate-mochi-hop") : ""}`} />
       </button>
-      <div className="blk-frame-sm mb-2 min-w-0">
-        <p className="blk bg-white px-2.5 py-1.5 font-poster text-body leading-snug text-ink-fixed">{children}</p>
-      </div>
+      {prompt ? (
+        <h2 className="min-w-0 flex-1">{children}</h2>
+      ) : (
+        <div className="blk-frame-sm mb-2 min-w-0">
+          <p className="blk bg-white px-2.5 py-1.5 font-poster text-body leading-snug text-ink-fixed">{children}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -155,6 +162,8 @@ export function ResultBody({
   retry = false,
   whyDelay = 0,
   intent,
+  partner,
+  compare,
 }: {
   // 아직 통하는 말을 못 찾았을 때 나머지 보기의 안내를 '이렇게 말해 보기'로 바꾼다
   retry?: boolean;
@@ -164,6 +173,9 @@ export function ResultBody({
   friend?: boolean;
   // 지금 펼친 카드에서 "하고 싶던 말 → 들린 느낌" 줄을 만드는 데 쓴다
   intent?: string;
+  partner?: StageSpec["partner"];
+  // 반응을 들은 말 중 지금 고른 말과 다른 첫 답
+  compare?: Choice;
   // 무대에서 상대가 아직 반응하기 전. 반응·인상·해설을 비워 두고 무대에 눈이 가게 한다. 반응이 뜨면 인상과 해설은 한 박자 뒤에 온다
   waiting?: boolean;
   partnerName?: string;
@@ -185,15 +197,18 @@ export function ResultBody({
   // 카드는 결과만 맡는다(대화극은 무대가 맡는다): 고른 영어 → 하려던 말과 들린 느낌 도장 → 판정 한 줄. 해설·겉말 영어·고른 비율은 '왜 그런지 더 보기'에
   const heardAt = 0;
   // 속마음 "화이팅! 하고 힘을 실어 주고 싶다"에서 따옴말만
-  const said = intent?.split(" 하고 ")[0]?.trim();
-  // 긴 답도 읽을 수 있게 판정은 들린 뜻 옆에 두고, 대사는 첫 줄 너비를 다 쓴다
+  const said = intent && spoken(intent);
+  // 판정은 내가 고른 말 옆에 붙인다. 긴 대사일 때만 판정을 다음 줄로 내린다.
   if (active)
     return (
       <span className="block">
         <span className="flex items-center gap-3">
           <Num n={n} dark />
           <span className="min-w-0 flex-1">
-            <span className="block font-line text-say leading-snug">{choice.line}</span>
+            <span className="flex flex-wrap items-center justify-between gap-x-3">
+              <span className="font-line text-say leading-snug md:text-display-sm">{choice.line}</span>
+              {!waiting && <VerdictNote choice={choice} />}
+            </span>
             {showMeaning && <ChoiceAids choice={choice} />}
           </span>
           {showTrap && <TrapChip choice={choice} />}
@@ -206,19 +221,32 @@ export function ResultBody({
         )}
         {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
         {!waiting && (
-          <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade">
-            <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 bg-surface p-3">
-              {said && (
-                <>
-                  <span className="text-meta text-ink-muted">{t.meant}</span>
-                  <span className="text-ui font-semibold text-ink">{said}</span>
-                </>
-              )}
-              <span className="text-meta text-ink-muted">{t.heard}</span>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                <VerdictNote choice={choice} />
+          <span key={`heard-${verdictKey}`} className="mt-2 block animate-fade md:mt-3">
+            <span className="block bg-surface px-3 py-2 md:p-4">
+              <span className="flex items-center gap-3">
+                {partner && <PartnerFace partner={partner} expression={choice.expression} size={48} />}
+                <span className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.5">
+                  {said && (
+                    <>
+                      <span className="text-meta text-ink-muted">{t.meant}</span>
+                      <span className="text-ui font-semibold leading-snug">{said}</span>
+                    </>
+                  )}
+                  <span className="text-meta text-ink-muted">{t.heard}</span>
+                  <span className="flex min-w-0">
+                    <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
+                  </span>
+                </span>
               </span>
+              {compare && (
+                <span className="mt-2 flex items-center gap-3 border-t border-line pt-2 md:mt-3 md:pt-3">
+                  {partner && <span className="grid w-12 shrink-0 justify-center"><PartnerFace partner={partner} expression={compare.expression} size={32} /></span>}
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                    <span className="font-line text-say leading-snug">{compare.line}</span>
+                    <VerdictStamp choice={compare} />
+                  </span>
+                </span>
+              )}
             </span>
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
           </span>
@@ -265,7 +293,7 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
   }, [delay]);
   const shown = ready || delay <= 0;
   return (
-    <span className="relative mt-3 block text-ui leading-[1.6] text-ink-muted">
+    <span className="relative mt-2 block text-ui leading-normal text-ink-muted md:mt-3 md:leading-[1.6]">
       <span className={shown ? (delay > 0 ? "block animate-fade" : "block") : "invisible block"} aria-hidden={!shown || undefined}>
         <BoldQuoted text={text} />
       </span>

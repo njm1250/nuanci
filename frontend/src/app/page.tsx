@@ -82,9 +82,11 @@ export default async function Home() {
           <h1 className="poster-home font-poster text-fg">내 영어, 어떻게 들릴까?</h1>
           <p className="mt-1.5 text-body font-label text-fg-muted md:mt-3 md:text-display-sm returning:hidden">상황극 속에서 부딪혀 보는 영어</p>
         </div>
-        <div className="mx-auto w-full max-w-[1080px] md:px-8 lg:max-w-[1200px]">
-          {FEATURES.episodes ? <SceneShelf scenes={shelf} /> : <HomeShelf scenes={shelf} />}
-        </div>
+        {FEATURES.episodes ? (
+          <div className="mx-auto w-full max-w-[1080px] md:px-8 lg:max-w-[1200px]">
+            <SceneShelf scenes={shelf} />
+          </div>
+        ) : <HomeShelf scenes={shelf} />}
 
         <section className="bg-ink py-4 md:py-8 returning:hidden">
           <div className="mx-auto grid max-w-[540px] grid-cols-1 items-center gap-4 px-4 md:max-w-[1360px] md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:gap-8 md:px-8 lg:gap-12">
