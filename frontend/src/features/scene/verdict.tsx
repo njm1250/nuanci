@@ -7,7 +7,7 @@ import { type Choice, type Verdict } from "./types";
 export function Num({ n, dark = false, hover = false }: { n: number; dark?: boolean; hover?: boolean }) {
   return (
     <span
-      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-line text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink group-hover:text-white" : ""}`}
+      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-line text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink-fixed group-hover:text-white group-focus-visible:bg-ink-fixed group-focus-visible:text-white" : ""}`}
     >
       {n}
     </span>
@@ -82,7 +82,7 @@ export function StakesNote({ stakes, plain = false }: { stakes: "small" | "big";
   return <span className="block text-meta text-ink-subtle">{t.stakes[stakes]}</span>;
 }
 
-// 맞고 틀림은 결과의 주인공이 아니라서 맨 아래 줄에 작은 글자로만 둔다. 앞에 붙이던 판정 색 칸은 뜻을 알 수 없어 뺐다(색은 도장이 맡는다)
+// 판정은 들린 뜻 옆에 작은 글자로만 둔다.
 export function VerdictNote({ choice }: { choice: Choice }) {
-  return <span className="text-meta text-ink-subtle">{useCopy().verdicts[choice.verdict].label}</span>;
+  return <span className="text-meta text-ink-muted">{useCopy().verdicts[choice.verdict].label}</span>;
 }

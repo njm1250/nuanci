@@ -70,9 +70,9 @@ export function HeroAsk({ first, children }: { first: FirstPick | null; children
   const b = useHomeArm() === "b" && first !== null;
   if (!b) return <>{children}</>;
   return (
-    <div className="pb-6 min-[960px]:pb-0">
+    <div className="pb-2">
       <p className="text-note leading-normal text-fg-muted">{first.context}</p>
-      <p className="mt-2 text-body font-bold leading-snug text-fg">{quotedIntent(first.intent)} 영어로 뭐라고 할래?</p>
+      <p className="mt-2 text-title font-bold leading-snug text-fg">{quotedIntent(first.intent)} 영어로 뭐라고 할래?</p>
       <ul className="mt-3 space-y-2.5">
         {first.choices.map((c, i) => (
           <li key={c.id}>
@@ -85,13 +85,13 @@ export function HeroAsk({ first, children }: { first: FirstPick | null; children
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-note text-fg-subtle">가입 없이 무료, 한 장면에 1~2분</p>
+      <p className="mt-4 text-center text-meta text-fg-muted">가입 없이 무료, 한 장면에 1~2분</p>
     </div>
   );
 }
 
 // 시작 버튼 띠. B에서는 보기가 곧 시작이라 숨긴다. 홈 방문 기록은 이 안의 버튼이 남기므로 지우지 않고 가리기만 한다
-export function CtaBar({ className, children }: { className: string; children: React.ReactNode }) {
-  const b = useHomeArm() === "b";
+export function CtaBar({ hasPick, className, children }: { hasPick: boolean; className: string; children: React.ReactNode }) {
+  const b = useHomeArm() === "b" && hasPick;
   return <div className={b ? "hidden" : className}>{children}</div>;
 }

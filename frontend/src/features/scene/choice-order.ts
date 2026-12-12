@@ -1,7 +1,11 @@
 import type { Scene, Situation } from "./types";
 
 // 보기가 넷 이상인 상황도 처음에는 원래 순서의 앞 세 개만 보여 준다. 나머지는 첫 답 뒤에 붙는다
-export const CORE_CHOICES = 3;
+const CORE_CHOICES = 3;
+
+export function coreChoiceIds(situation: Situation) {
+  return new Set(situation.choices.slice(0, CORE_CHOICES).map((c) => c.id));
+}
 
 function hash(text: string) {
   let h = 2166136261;
@@ -21,7 +25,7 @@ export function shuffleChoices(scene: Scene): Scene {
   const order = <S extends Situation>(step: string, s: S, slot: number): S => {
     const key = (id: string) => hash(`${scene.id}:${step}:${id}`);
     const sorted = [...s.choices].sort((a, b) => key(a.id) - key(b.id));
-    const coreIds = new Set(s.choices.slice(0, CORE_CHOICES).map((c) => c.id));
+    const coreIds = coreChoiceIds(s);
     const coreAt = sorted.flatMap((c, i) => (coreIds.has(c.id) ? [i] : []));
     const core = coreAt.map((i) => sorted[i]);
     const good = core.findIndex((c) => c.verdict === "good");
