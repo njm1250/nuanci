@@ -107,6 +107,7 @@ let master: GainNode | null = null;
 const rawCache = new Map<SfxName, Promise<ArrayBuffer | null>>();
 const clipCache = new Map<SfxName, Promise<DecodedClip | null>>();
 const readyClips = new Map<SfxName, DecodedClip>();
+let activeVoice: { onEnd?: () => void } | null = null;
 let activeSpeechStop: (() => void) | null = null;
 // 말소리(음성·웅얼거림)만 따로 거쳐 가는 소리 크기 측정기. 무대 인물이 이 크기로 입을 여닫는다
 let meter: AnalyserNode | null = null;
@@ -279,13 +280,15 @@ function playClip(
     trigger(ready);
     return;
   }
+  let cancelled = false;
   const requestedAt = performance.now();
   void loadClip(c, name).then((clip) => {
-    if (!clip || !enabledSnapshot()) return;
+    if (cancelled || !clip || !enabledSnapshot()) return;
     const elapsed = (performance.now() - requestedAt) / 1000;
     if (elapsed > 0.6 && at === 0) return;
     trigger(clip, elapsed);
   });
+  return () => { cancelled = true; };
 }
 
 const VOICE_SLOTS = 6;
@@ -439,11 +442,19 @@ const VOICE_FADE_OUT = 0.12;
 function playVoice(c: AudioContext, v: VoiceEntry, who: "me" | "partner"): () => void {
   let stopped = false;
   talker = who;
+  const voice: NonNullable<typeof activeVoice> = {};
+  activeVoice = voice;
+  const finish = () => {
+    if (activeVoice !== voice) return;
+    activeVoice = null;
+    voice.onEnd?.();
+  };
   let src: AudioBufferSourceNode | null = null;
   let gain: GainNode | null = null;
   const cancel = () => {
     if (stopped) return;
     stopped = true;
+    if (activeVoice === voice) activeVoice = null;
     if (src && gain) {
       const now = c.currentTime;
       try {
@@ -463,6 +474,7 @@ function playVoice(c: AudioContext, v: VoiceEntry, who: "me" | "partner"): () =>
     // 받아 오는 사이 다음 대사로 넘어갔거나 너무 늦었으면 틀지 않는다
     if (!buf || stopped || !master || !enabledSnapshot() || performance.now() - requestedAt > 1500) {
       if (!stopped && talker === who) talker = null;
+      finish();
       return;
     }
     src = c.createBufferSource();
@@ -473,6 +485,8 @@ function playVoice(c: AudioContext, v: VoiceEntry, who: "me" | "partner"): () =>
     gain.gain.exponentialRampToValueAtTime(1, now + VOICE_FADE_IN);
     src.connect(gain).connect(meter ?? master);
     src.onended = () => {
+      if (stopped) return;
+      finish();
       if (activeSpeechStop === cancel) activeSpeechStop = null;
       if (talker === who) talker = null;
       stopped = true;
@@ -626,15 +640,34 @@ function thinking(): () => void {
 
 const CLEAR_CLIPS: SfxName[] = ["clear-1", "clear-2", "clear-3"];
 
+// 음성은 다운로드 시간만큼 늦게 시작할 수 있으므로 실제 재생이 끝난 뒤에 수집음을 낸다.
+function collect(delay: number) {
+  const voice = activeVoice;
+  let timer: number | undefined;
+  let cancelLoad: (() => void) | undefined;
+  const schedule = () => {
+    timer = window.setTimeout(() => {
+      cancelLoad = playClip("good", { vol: 0.68 });
+    }, voice ? 90 : delay);
+  };
+  if (voice) voice.onEnd = schedule;
+  else schedule();
+  return () => {
+    if (voice) voice.onEnd = undefined;
+    window.clearTimeout(timer);
+    cancelLoad?.();
+  };
+}
+
 export const sfx = {
   // 상대 표정에 맞춘 만화식 리액션(띠용·귀뚜라미·뾰롱 등). 맞고 틀림이 아니라 상대가 어떻게 들었는지를 소리로 낸다
-  react: (expression: Expression) => playClip(`react-${expression}` as SfxName, { vol: 0.85, rate: 0.98 + Math.random() * 0.04 }),
+  react: (expression: Expression) => playClip(`react-${expression}` as SfxName, { vol: expression === "delighted" ? 0.29 : 0.6, rate: 0.98 + Math.random() * 0.04 }),
 
   // 결과 도장이 찍히는 '쾅'. 어떤 결과든 같은 소리라 채점처럼 들리지 않는다
-  stamp: () => playClip("stamp", { vol: 0.8 }),
+  stamp: () => playClip("stamp", { vol: 0.29 }),
 
   // 다른 말까지 다 들어 보고 도장이 모두 모인 순간. 채점이 아니라 다 모은 성취라 위로 뛰는 정답음을 여기 쓴다
-  collect: () => playClip("good", { vol: 0.9 }),
+  collect,
 
   // O: 로즈우드 마림바 + 우쿨렐레 3화음 롤
   good: (expression?: Expression) => {
@@ -665,7 +698,7 @@ export const sfx = {
 
   // 캐릭터나 Mochi를 직접 찌를 때의 짧은 입소리 대답
   poke: (who: "me" | "partner") => {
-    playClip(who === "partner" ? "poke-partner" : "poke-me", { vol: 0.72, rate: 0.97 + Math.random() * 0.06 });
+    playClip(who === "partner" ? "poke-partner" : "poke-me", { vol: 0.39, rate: 0.97 + Math.random() * 0.06 });
   },
 
   // 복습 카드 펼치기·아지트 착용/배치·장면 전환
@@ -681,7 +714,10 @@ export const sfx = {
   streak: (at = 0) => playClip("streak", { at, vol: 0.85 }),
   punch: () => playClip("punch", { vol: 0.78 }),
   boxShake: () => playClip("box-shake", { vol: 0.72 }),
-  boxOpen: () => playClip("box-open", { vol: 0.88 }),
+  boxOpen: () => {
+    playClip("box-open", { vol: 0.74 });
+    playClip("reward", { at: 0.23, vol: 0.76 });
+  },
 
   clear: () => {
     const clip = CLEAR_CLIPS[Math.floor(Math.random() * CLEAR_CLIPS.length)];

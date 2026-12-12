@@ -431,7 +431,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
   const hasSays = Boolean(stageChoice?.says) && !repeatView;
   // 겉말이 머무는 시간은 그 영어를 읽는 데 드는 만큼만: 짧은 말은 빨리, 긴 말은 조금 더. 같은 상황의 두 번째 보기부터는 흐름을 아니까 짧게
   const saysLen = stageChoice?.says?.length ?? 0;
-  const saysMs = Math.max(heardIds.length > 0 ? SAYS_AGAIN_MS : Math.min(SAYS_MS, Math.max(SAYS_MIN_MS, 700 + saysLen * 45)), voiceMs(partnerVoice, stageChoice?.says) + 300);
+  const partnerVoiceMs = voiceMs(partnerVoice, stageChoice?.says);
+  const saysMs = Math.max(heardIds.length > 0 ? SAYS_AGAIN_MS : Math.min(SAYS_MS, Math.max(SAYS_MIN_MS, 700 + saysLen * 45)), partnerVoiceMs + 300);
   useEffect(() => {
     if (!partnerReacts || !hasSays) return;
     const t = window.setTimeout(() => setThoughtKey(stageKey), saysMs + SAYS_BEAT);
@@ -598,6 +599,12 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
 
   // 메뉴처럼 숫자 키 1·2·3으로도 보기를 고른다. 보기가 보이는 동안(질문과 결과 비교)만 받는다
   const choosing = !leading && !wrapped && phase !== "transition";
+  // 무대 flags에 upload가 있는 장면은 탁자 위 노트북이 내 말에 따라 움직인다. 통하는 말이면 업로드가 끝난다.
+  // 상대는 내 말이 끝날 때까지 듣고 있다가 반응한다
+  const uploadScene = !later && choosing && Boolean(spec.flags?.includes("upload"));
+  const listening = uploadScene && !!stageChoice && !partnerReacts && !reduced;
+  const uploading = uploadScene && partnerReacts && stageChoice?.verdict === "good";
+
   // 빌드업 대사가 끝나거나 이어지는 상황으로 넘어가면 상대가 건네는 질문 대사도 길이에 맞춰 말한다
   useEffect(() => {
     if (!choosing || !introDone || choice || (!later && lead.length === 0)) return;
@@ -634,16 +641,17 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
     }, reduced ? 0 : CUT_IN_AT);
     return () => clearTimeout(t);
   });
-  useEffect(() => reactSound(), [stageKey]);
+  useEffect(() => listening ? undefined : reactSound(), [stageKey, listening]);
   // 다른 말까지 다 들어 보고 도장이 모두 모인 순간 한 번, 위로 뛰는 소리를 낸다
   const collectedAt = useRef<string | null>(null);
-  const allSeen = Boolean(choice) && new Set(seenIds).size >= situation.choices.length;
+  const justCollected = Boolean(choice && !seenIds.slice(0, -1).includes(choice.id)) && new Set(seenIds).size >= situation.choices.length;
+  // 녹음이 없는 대사는 웅얼거림이 끝나고 속마음이 뜰 때까지 기다린다.
+  const canCollect = justCollected && partnerReacts && (!speaking || partnerVoiceMs > 0);
   useEffect(() => {
-    if (!allSeen || !cardRevealed || collectedAt.current === phase) return;
+    if (!canCollect || collectedAt.current === phase) return;
     collectedAt.current = phase;
-    const t = window.setTimeout(() => sfx.collect(), reduced ? 0 : 350);
-    return () => clearTimeout(t);
-  }, [allSeen, cardRevealed, phase, reduced]);
+    return sfx.collect(reduced ? 0 : 350);
+  }, [canCollect, phase, reduced, stageKey]);
   const revealedAt = useRef<number | null>(null);
   // 카드가 채워지거나 무대 반응이 바뀔 때만 낸다. 다른 값은 최신 값을 읽기만 한다
   const stampCard = useEffectEvent(() => {
@@ -902,7 +910,8 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meNote: prizeOn ? <PrizeNote item={prize} /> : undefined,
                   meNoteKey: prize?.id,
                   partnerProp: heldPartner ?? stageChoice?.partnerProp ?? stageSituation.partnerIdle.prop,
-                  partnerMotion: beat
+                  upload: uploadScene ? (uploading ? (speaking ? "sending" : "sent") : "waiting") : undefined,
+                  partnerMotion: listening ? "idle" : beat
                     ? beat.who === "partner" && beat.motion
                       ? beat.motion
                       : stageSituation.partnerIdle.motion
@@ -913,10 +922,10 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                       : liveDraft
                         ? "lean"
                         : (stageChoice?.motion ?? stageSituation.partnerIdle.motion),
-                  partnerKey: fl ? 5000 + freeKey : stageKey,
+                  partnerKey: listening ? -stageKey - 1 : fl ? 5000 + freeKey : stageKey,
                   talkKey: fl ? 5000 + freeKey : stageKey,
                   // "직접 입력하기"로 말했으면 무대에서 내가 그 말을 하고, 상대가 상상한 반응(표정·속마음)으로 받는다
-                  reaction: endingOn ? null : fl?.outcome === "reacted" ? (fl.expression ?? null) : (stageChoice?.expression ?? null),
+                  reaction: listening ? "neutral" : endingOn ? null : fl?.outcome === "reacted" ? (fl.expression ?? null) : (stageChoice?.expression ?? null),
                   meLine: beat ? (beat.who === "me" && beat.line !== "……" ? beat.line : undefined) : endingOn ? undefined : (fl?.line ?? stageChoice?.line),
                   partnerLine: beat
                     ? beat.who === "partner" && beat.line !== "……"
