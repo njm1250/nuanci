@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BlockButton } from "./block-ui";
+import { ANSWER_FACE, BlockButton } from "./block-ui";
 import { visitorId } from "./track";
 import { Num } from "./verdict";
 import type { Expression, Verdict } from "./types";
@@ -85,7 +85,7 @@ export function FreeLineSlot({
     return (
       // 이 칸이 nuanci의 킥이라 보기 셋과 같은 무게의 블록으로 둔다. 예전 점선 칸은 보기의 부록처럼 보여 지나쳤다
       // 번호는 다른 보기와 같은 칸으로 둔다. 진한 번호 칸은 보기 1~3보다 먼저 눈에 띄었다
-      <BlockButton onClick={onOpen} className="group w-full text-left" faceClassName="flex items-center gap-3">
+      <BlockButton onClick={onOpen} className="group w-full text-left" faceClassName={ANSWER_FACE}>
         <Num n={n} hover />
         {/* 연필과 이름으로 할 일이 보여서 설명 줄은 두지 않는다. 화면 읽기에는 무엇이 일어나는지 붙인다 */}
         <span className="min-w-0 flex-1 font-label-strong text-body">직접 입력하기</span>

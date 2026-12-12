@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { spoken } from "@/features/collection/pairs";
 import { Mascot } from "@/features/mascot/mascot";
 import { SpeakerTag } from "./block-ui";
 import { ReactionFace } from "./reaction-face";
@@ -8,7 +9,7 @@ import { sfx, toggleSound, useSoundEnabled } from "./sfx";
 import { useCopy } from "@/features/lang/lang";
 import { type Choice, type Expression } from "./types";
 import { BoldQuoted } from "./emphasis";
-import { heardAs, Num, VerdictNote, VerdictStamp } from "./verdict";
+import { heardAs, Num, VerdictStamp } from "./verdict";
 import { WaitDots } from "./run-ui";
 
 // 검수 미리보기에서만 보이는 함정 유형 표시
@@ -83,7 +84,7 @@ export function Question({ name, line, intent, className = "" }: { name: string;
 
 // Mochi가 옆에서 말을 거는 한 줄. 반말 안내가 서비스 말투가 아니라 고양이 말로 들리게 한다(메뉴의 "어디로 갈까?"와 같은 모양).
 // 말풍선 글자는 도트 제목 글꼴이라 안내문이 아니라 게임 속 캐릭터 대사로 읽힌다
-export function MochiAsk({ children, className = "", cheer = 0, cheerTwice = false }: { children: React.ReactNode; className?: string; cheer?: number; cheerTwice?: boolean }) {
+export function MochiAsk({ children, className = "", prompt = false, cheer = 0, cheerTwice = false }: { children: React.ReactNode; className?: string; prompt?: boolean; cheer?: number; cheerTwice?: boolean }) {
   const t = useCopy();
   const [hop, setHop] = useState(0);
   // cheer가 오를 때마다(다른 반응을 하나 더 들었을 때) 한 번, 다 모았을 때는 두 번 뛴다. 눌렀을 때와 같은 동작이라 새 그림 없이 곁반응이 된다
@@ -93,14 +94,18 @@ export function MochiAsk({ children, className = "", cheer = 0, cheerTwice = fal
     if (cheer > lastCheer) setHop((n) => n + 1);
   }
   return (
-    <div className={`flex items-end gap-2 ${className}`}>
+    <div className={`flex ${prompt ? "flex-row-reverse items-center gap-3" : "items-end gap-2"} ${className}`}>
       {/* 누르면 제자리에서 콩 뛴다. 그냥 장식이지만 눌러 보는 사람에게 작은 대답이 된다 */}
-      <button type="button" aria-label={t.petMochi} onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="-m-1 grid min-h-11 min-w-11 shrink-0 items-end justify-items-center p-1">
-        <Mascot key={hop} scale={2} className={`origin-bottom ${hop ? (cheerTwice ? "animate-mochi-hop-twice" : "animate-mochi-hop") : ""}`} />
+      <button type="button" aria-label={t.petMochi} onClick={() => (setHop((n) => n + 1), sfx.poke("partner"))} className="grid min-h-11 min-w-11 shrink-0 items-end justify-items-center">
+        <Mascot key={hop} scale={prompt ? 3 : 2} className={`origin-bottom ${prompt ? "md:w-16 md:h-auto" : ""} ${hop ? (cheerTwice ? "animate-mochi-hop-twice" : "animate-mochi-hop") : ""}`} />
       </button>
-      <div className="blk-frame-sm mb-2 min-w-0">
-        <p className="blk bg-white px-2.5 py-1.5 font-poster text-body leading-snug text-ink-fixed">{children}</p>
-      </div>
+      {prompt ? (
+        <h2 className="min-w-0 flex-1">{children}</h2>
+      ) : (
+        <div className="blk-frame-sm mb-2 min-w-0">
+          <p className="blk bg-white px-2.5 py-1.5 font-poster text-body leading-snug text-ink-fixed">{children}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -110,19 +115,6 @@ export function Caret({ open }: { open: boolean }) {
     <svg width="10" height="10" viewBox="0 0 5 5" shapeRendering="crispEdges" aria-hidden className={`fill-current transition-transform ${open ? "rotate-90" : ""}`}>
       <path d="M1 0h1v1h1v1h1v1h-1v1h-1v1h-1z" />
     </svg>
-  );
-}
-
-// 결과 목록의 한 줄. 대사와 상대 반응을 함께 보여주고, 지금 무대에 올린 줄은 어둡게 강조한다
-// 아직 무대에서 들어 보지 않은 답은 반응을 가려 두고, 눌렀을 때 캐릭터 연출과 함께 보여준다
-// retry: 아직 통하는 말을 못 찾은 동안에는 나머지 보기가 '구경할 반응'이 아니라 '다시 할 말'이다
-export function HiddenReaction({ retry = false }: { retry?: boolean }) {
-  const t = useCopy();
-  return (
-    <span className="mt-1.5 flex items-center gap-2 text-ui leading-snug text-ink-subtle">
-      <span className="grid size-[18px] shrink-0 place-items-center border-2 border-ink-subtle font-label text-ui leading-none">?</span>
-      {retry ? t.sayThis : t.seeReaction}
-    </span>
   );
 }
 
@@ -198,113 +190,71 @@ export function ResultBody({
   // 카드는 결과만 맡는다(대화극은 무대가 맡는다): 고른 영어 → 하려던 말과 들린 느낌 도장 → 판정 한 줄. 해설·겉말 영어·고른 비율은 '왜 그런지 더 보기'에
   const heardAt = 0;
   // 속마음 "화이팅! 하고 힘을 실어 주고 싶다"에서 따옴말만
-  const said = intent?.split(" 하고 ")[0]?.trim();
-  // 지금 고른 카드: 번호·영어·판정 한 줄을 머리로 두고, 그 아래 상자와 해설은 카드 폭을 다 쓴다. 번호 칸만큼 들여 쓰면 왼쪽이 비고 좁은 폰에서 줄이 꺾였다
+  const said = intent && spoken(intent);
+  // 판정은 도장 색과 글자가 맡는다. 표정은 바로 위 무대가 크게 보여 주니 카드에 다시 그리지 않는다
   if (active)
     return (
       <span className="block">
         <span className="flex items-center gap-3">
           <Num n={n} dark />
           <span className="min-w-0 flex-1">
-            <span className="block font-line text-say leading-snug">{choice.line}</span>
+            <span className="block font-line text-say leading-snug md:text-display-sm">{choice.line}</span>
             {showMeaning && <ChoiceAids choice={choice} />}
           </span>
           {showTrap && <TrapChip choice={choice} />}
-          {!waiting && (
-            <span key={`note-${verdictKey}`} className="shrink-0 animate-fade">
-              <VerdictNote choice={choice} />
-            </span>
-          )}
         </span>
         {waiting && (
           <span className="mt-3 flex items-center gap-2 text-ui text-ink-subtle">
-            <span className="shrink-0">{t.listening(partnerName || t.partner)}</span>
+            <span className="min-w-0">{t.listening(partnerName || t.partner)}</span>
             <WaitDots reduced={reduced} />
           </span>
         )}
         {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
         {!waiting && (
-          <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade">
-            {said ? (
-              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 bg-surface px-3 py-3">
-                <span className="text-meta text-ink-subtle">{t.meant}</span>
-                <span className="text-ui font-semibold text-ink">{said}</span>
-                <span className="text-meta text-ink-subtle">{t.heard}</span>
-                <span>
-                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                </span>
+          <span key={`heard-${verdictKey}`} className="mt-2 block animate-fade md:mt-3">
+            <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 bg-surface px-3 py-2.5 md:gap-x-4 md:gap-y-3 md:px-4 md:py-3.5">
+              {said && (
+                <>
+                  <span className="text-meta text-ink-muted md:text-ui">{t.meant}</span>
+                  <span className="text-ui font-semibold leading-snug md:text-title">{said}</span>
+                </>
+              )}
+              <span className="text-meta text-ink-muted md:text-ui">{t.heard}</span>
+              <span className="flex min-w-0">
+                <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} big />
               </span>
-            ) : (
-              <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-            )}
+            </span>
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
           </span>
         )}
       </span>
     );
+  // 아직 안 들어 본 말은 처음 보기처럼 한 줄로 두고, 반응을 들은 말에만 표정과 속마음을 붙인다.
   return (
     <span className="flex items-start gap-3">
-      <Num n={n} dark={active} />
+      <Num n={n} hover />
       <span className="min-w-0 flex-1">
-        <span className="flex items-start justify-between gap-2">
-          <span className="min-w-0 flex-1">
-            <span className="block font-line text-say leading-snug">{choice.line}</span>
-            {showMeaning && <ChoiceAids choice={choice} />}
-          </span>
-          {showTrap && (
-            <span className="shrink-0 pt-1">
-              <TrapChip choice={choice} />
+        <span className="block font-line text-say leading-snug">{choice.line}</span>
+        {showMeaning && <ChoiceAids choice={choice} />}
+        {revealed ? (
+          <>
+            <span className="mt-1 flex items-start gap-2 text-ui leading-[1.5] text-ink-muted">
+              <span className="mt-px">
+                <ReactionFace expression={choice.expression} size={18} />
+              </span>
+              {choice.reaction}
             </span>
-          )}
-        </span>
-        {/* 반응을 기다리는 동안 카드가 비어 보이지 않게, 무대에서 일어나는 일을 카드에도 차례로 적는다: 듣는 중 → 상대가 한 영어 → (속마음과 도장) */}
-        {active && waiting && (
-          <span className="mt-2 flex items-center gap-2 text-ui text-ink-subtle">
-            <span className="shrink-0">{t.listening(partnerName || t.partner)}</span>
-            <WaitDots reduced={reduced} />
-          </span>
-        )}
-        {active ? null : revealed ? (
-          <span key={verdictKey} className="mt-1 flex items-start gap-2 text-ui leading-[1.5] text-ink-muted">
-            <span className="mt-px">
-              <ReactionFace expression={choice.expression} size={18} />
-            </span>
-            {choice.reaction}
-          </span>
+            <span className="mt-1 block text-meta text-ink-subtle">{heardAs(choice)}</span>
+          </>
         ) : (
-          <HiddenReaction retry={retry} />
+          <span className="sr-only">{retry ? t.sayThis : t.seeReaction}</span>
         )}
-        {/* 지금 고른 말의 주인공: 이 영어가 어떻게 들렸나(도장) → 왜 그렇게 들리나(영어권의 문화·언어적 이유). 판정은 도장 옆에 작게.
-            한국어 '하려던 말'은 고르기 전에 이미 보였으니 여기서 다시 주인공으로 세우지 않는다(한국어 문장이 그렇게 들린 것처럼 읽혔다) */}
-        {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
-        {active && !waiting && (
-          <span key={`heard-${verdictKey}`} className="mt-3 block animate-fade" style={{ animationDelay: `${heardAt}ms` }}>
-            {said ? (
-              <span className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 bg-card px-3 py-3">
-                <span className="text-meta text-ink-subtle">{t.meant}</span>
-                <span className="text-ui text-ink">{said}</span>
-                <span className="text-meta text-ink-subtle">{t.heard}</span>
-                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                  <VerdictNote choice={choice} />
-                </span>
-              </span>
-            ) : (
-              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                <VerdictNote choice={choice} />
-              </span>
-            )}
-            {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
-          </span>
-        )}
-        {!active && revealed && <span className="mt-1 block text-meta text-ink-subtle">{heardAs(choice)}</span>}
         {meta && (friend || (revealed && (mine || (share ?? 0) > 0))) && <PickMeta mine={mine} friend={friend} share={revealed ? share : undefined} className="mt-1.5" />}
       </span>
+      {showTrap && <TrapChip choice={choice} />}
     </span>
   );
 }
-
 
 // 해설(왜 그렇게 들리나)을 도장보다 늦게 띄운다. 기다리는 동안 자리를 비워 두지 않고 "왜 그렇게 들렸냐면"과 점 셋을 먼저 둔다.
 // 빈 칸은 끝난 화면처럼 읽히고, 이 줄은 아직 나올 것이 있다는 것과 '왜?'라는 물음을 같이 남긴다. 기다리기 싫으면 누르면 바로 채워진다.
@@ -319,13 +269,13 @@ function LateWhy({ text, delay, reduced }: { text: string; delay: number; reduce
   }, [delay]);
   const shown = ready || delay <= 0;
   return (
-    <span className="relative mt-3 block text-ui leading-[1.6] text-ink-muted">
+    <span className="relative mt-2 block text-ui leading-normal text-ink-muted md:mt-3 md:leading-[1.6]">
       <span className={shown ? (delay > 0 ? "block animate-fade" : "block") : "invisible block"} aria-hidden={!shown || undefined}>
         <BoldQuoted text={text} />
       </span>
       {!shown && (
         <button type="button" onClick={() => setReady(true)} className="absolute inset-0 flex items-start gap-2 text-left text-ui text-ink-subtle">
-          <span className="shrink-0">{t.whyHeard}</span>
+          <span className="min-w-0">{t.whyHeard}</span>
           <span className="mt-2">
             <WaitDots reduced={reduced} />
           </span>

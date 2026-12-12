@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { markEntry } from "./track";
 
+// 같은 줄에 놓이는 보기와 직접 입력 버튼. 긴 휴대폰에서만 여유 공간을 터치 영역에 더한다
+export const ANSWER_FACE = "flex min-h-12 items-center gap-3 max-md:[@media(min-height:48rem)]:min-h-14 md:min-h-16 md:gap-4 md:px-4";
+
 // 핑크 주 버튼(bg-cta)은 이 파일의 BlockButton·BlockLink로만 만든다(린트 nuanci/cta-in-block-ui)
 export function BlockButton({
   children,

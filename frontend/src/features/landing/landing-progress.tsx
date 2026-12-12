@@ -396,20 +396,20 @@ export function FeaturedScene({
   fresh: boolean;
   // 그림 위 딱지. 예전 화면의 "13화"
   label?: string;
-  // 하던 장면 셋 중 끝낸 수. 있으면 그림 아래쪽에 세 칸 막대와 "N장면 더 하면 영어 말투 보고서" 한 줄을 단다. 무엇을 받는지 이름으로 적는다
+  // 하던 장면 셋 중 끝낸 수. 있으면 제목 아래에 세 칸 막대와 "N장면 더 하면 영어 말투 보고서" 한 줄을 단다. 무엇을 받는지 이름으로 적는다
   run?: number;
 }) {
   return (
     // 카드는 단단히 고정하고, 누르는 손맛은 분홍 키 하나가 맡는다. 카드 어디에 손을 올려도 키가 떠오르고 Mochi가 카드 위로 고개를 내민다
-    <EntryLink href={`/scenes/${scene.number}`} entry="home" className="feat-card group mt-2 block lg:mt-0">
+    <EntryLink href={`/scenes/${scene.number}`} entry="home" className="feat-card group block">
       <span aria-hidden className="feat-peek">
         <Mascot scale={2} />
       </span>
-      <span className="relative block bg-card-raised p-3 text-ink md:grid md:grid-cols-2 md:gap-7 md:p-4">
-        <span className="relative block">
+      <span className="relative block bg-card-raised p-3 text-ink md:grid md:grid-cols-2 md:gap-5 md:p-4 lg:gap-7">
+        <span className="relative block md:flex">
           <SceneThumb
             stage={scene.stage}
-            className="feat-thumb aspect-[2/1] w-full border-2 border-line md:aspect-[16/9] [&_img]:object-[center_60%]"
+            className="feat-thumb aspect-[16/9] w-full border-2 border-line md:aspect-[4/3] [&_img]:object-[center_40%]"
           />
           {(label || fresh) && (
             <span className="absolute left-2 top-2 bg-ink px-1.5 py-1 font-label text-ui leading-none text-fg">
@@ -417,41 +417,43 @@ export function FeaturedScene({
               {fresh && <span className={`${label ? "ml-1.5 " : ""}text-pink`}>NEW</span>}
             </span>
           )}
-          {run !== undefined && (
-            <span className="absolute bottom-2 left-2 flex items-center gap-2 bg-ink px-2 py-1.5">
-              <RunBar done={run} line="border-white" />
-              <span className="whitespace-nowrap text-meta leading-none text-white">{RUN_SIZE - run === 1 ? "한 장면만 더 하면" : `${RUN_SIZE - run}장면 더 하면`} 영어 말투 보고서</span>
-            </span>
-          )}
           {/* 상대가 고르기 직전에 하는 말을 그림 위에 띄운다. 무슨 말에 답하게 될지가 버튼보다 먼저 보여 궁금증이 생긴다 */}
           {scene.partnerLine && (
-            <span className="absolute right-2 top-2 max-w-[62%] border-2 border-ink bg-white px-2 py-1.5 text-ink-fixed md:right-3 md:top-3">
+            <span className="absolute right-2 top-2 max-w-[72%] border-2 border-ink-fixed bg-white px-2 py-1.5 text-ink-fixed md:right-3 md:top-3">
               <span className="block text-meta leading-none text-ink-subtle">{scene.relation}</span>
-              <span className="mt-1 line-clamp-2 block font-line text-ui font-semibold leading-snug">{scene.partnerLine}</span>
+              <span className="mt-1 line-clamp-2 font-line text-ui font-semibold leading-snug">{scene.partnerLine}</span>
             </span>
           )}
         </span>
         {/* 데스크톱 오른쪽 칸: 위에는 읽을 것(제목·장소), 아래에는 누를 것(키). 둘 사이는 선 대신 여백으로 나눈다 */}
-        <span className="block md:flex md:flex-col md:justify-between md:py-0.5">
+        <span className="block md:flex md:flex-col md:py-0.5">
           <span className="block">
-            <span className="mt-3.5 block font-poster text-display-sm leading-[1.2] md:mt-0 md:text-display md:leading-[1.15]">
+            <span className="mt-3.5 block font-poster text-display-sm leading-[1.2] md:mt-0 lg:text-display lg:leading-[1.15]">
               {scene.title}
             </span>
             {/* 누구와는 그림 위 말풍선이 말해 주므로 여기는 장소와 때만. 지도 핀이 장소라는 걸 알려 줘서 "동네 공원 · 오후"가 명사 더미로 읽히지 않는다 */}
-            <span className="mt-1.5 flex items-center gap-1.5 text-ui leading-[1.4] text-ink-subtle md:mt-3">
+            <span className="mt-1.5 flex items-center gap-1.5 text-ui leading-[1.4] text-ink-muted">
               <MapPin />
               {scene.place}
             </span>
           </span>
+          {run !== undefined && (
+            <span className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-ink-muted">
+              <RunBar done={run} />
+              <span>{RUN_SIZE - run === 1 ? "한 장면만 더 하면" : "두 장면 더 하면"} 영어 말투 보고서</span>
+            </span>
+          )}
           {/* 키의 2px 먹선이 그림 테두리와 같은 세로선에 오게 왼쪽을 2px 들이고, 오른쪽은 먹선 2px + 그림자 3px 자리를 비운다 */}
           {/* 바깥 칸은 먹선·그림자, 안쪽 칸이 분홍 면. 한 칸에 두면 먹선 층이 분홍 면을 덮는다 */}
-          <span className="feat-key ml-0.5 mr-[5px] mt-5 block md:mt-4">
-            <span className="flex items-center justify-between bg-pink px-4 py-3.5 font-poster text-say text-ink">
-              {/* 줄 높이를 글자 크기에 맞추면 화살표와 한글 글자 덩어리의 가운데가 맞는다. 예전에 화살표를 3px 올렸더니 재 보니 글자보다 3px 위에 떠 있었다 */}
-              <span className="leading-none">{answerCta(scene.relation)}</span>
-              <svg width="21" height="21" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden className="feat-arrow shrink-0 fill-current">
-                <path d="M0 3h4v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z" />
-              </svg>
+          <span className="mt-auto block pt-4">
+            <span className="feat-key ml-0.5 mr-[5px] block">
+              <span className="flex items-center justify-between bg-pink px-4 py-3.5 font-poster text-say text-ink">
+                {/* 줄 높이를 글자 크기에 맞추면 화살표와 한글 글자 덩어리의 가운데가 맞는다. 예전에 화살표를 3px 올렸더니 재 보니 글자보다 3px 위에 떠 있었다 */}
+                <span className="leading-none">{answerCta(scene.relation)}</span>
+                <svg width="21" height="21" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden className="feat-arrow shrink-0 fill-current">
+                  <path d="M0 3h4v2H0zM4 1h1v6H4zM5 2h1v4H5zM6 3h1v2H6z" />
+                </svg>
+              </span>
             </span>
           </span>
         </span>

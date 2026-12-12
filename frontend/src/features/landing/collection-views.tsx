@@ -15,17 +15,21 @@ import { CoverSnow } from "@/features/season/season-decor";
 import { XmasBanner } from "@/features/season/xmas-banner";
 import { DevPackBanner } from "./dev-pack-banner";
 import { FEATURES } from "@/features/site/lean";
+import { MapPin } from "@/features/site/map-pin";
+import { Stage } from "@/features/stage/stage";
+import { useHeroLook } from "@/features/rewards/hero-look";
+import { useReducedMotion } from "@/features/scene/use-scene-flow";
+import { RunSteps } from "@/features/scene/run-ui";
 import type { StageSpec } from "@/features/stage/types";
 import {
   Arrow,
-  FeaturedScene,
+  Check,
   GROUP_STAGES,
   laneOrder,
   NextGoal,
   PAIRS_PER_SCENE,
   SCENE_ROW_ITEM_CLASS,
   SCENE_ROWS_CLASS,
-  SceneCard,
   SceneRow,
   TodayGoals,
   useReviewAfter,
@@ -98,10 +102,10 @@ function CollectionTiles({ lanes, groups, cleared }: { lanes: Lane[]; groups: Gr
   if (tiles.length < 2) return null;
   return (
     <>
-      <p className="mt-8 text-body font-bold">상황별로 고르기</p>
-      <ul className="-mx-4 mt-2 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+      <h2 className="mt-8 text-title font-bold">상황별로 고르기</h2>
+      <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
         {tiles.map((t) => (
-          <li key={t.key} className="w-[148px] shrink-0 snap-start lg:w-auto">
+          <li key={t.key} className="w-[148px] shrink-0 snap-start md:w-auto">
             <Link href={`/scenes?group=${encodeURIComponent(t.key)}`} className="group block">
               <span className="relative block">
                 <SceneThumb stage={t.stage} className="aspect-[4/3] w-full border-2 border-line transition-colors group-hover:border-ink" />
@@ -157,7 +161,87 @@ function AllOpenNotice({ done }: { done: number }) {
   );
 }
 
-// 다시 온 방문자의 홈. 다음 장면 → 둘째 자리(기간 중 특집 하나, 없으면 다른 장면) → 상황별 → 내 기록
+// 첫 칸은 하던 모음에서 이어 갈 장면이다. 고르기만 한 장면은 진도나 방문 기록에 남기지 않는다.
+function ScenePicker({ next, others, fresh, total, run }: {
+  next: ShelfScene;
+  others: ShelfScene[];
+  fresh: string[];
+  total: number;
+  run?: number;
+}) {
+  const [selected, setSelected] = useState(next.id);
+  const scene = others.find((s) => s.id === selected) ?? next;
+  const look = useHeroLook();
+  const reduced = useReducedMotion();
+  const href = `/scenes/${scene.number}`;
+  return (
+    <section className="bg-ink text-fg">
+      <div className="mx-auto max-w-[1080px] px-4 pb-6 md:px-8 md:pb-10 md:pt-3 lg:max-w-[1200px]">
+        <div className="mb-2 flex items-center justify-between gap-2 md:mb-4">
+          <h2 className="font-poster text-display-sm md:text-display">장면 고르기</h2>
+          <Link href="/scenes" className="flex min-h-11 items-center gap-2 font-label text-ui text-fg-muted hover:text-fg hover:underline hover:underline-offset-4">
+            전체 장면 {total}개 <Arrow />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] md:gap-7 min-[64rem]:grid-cols-[minmax(0,1fr)_360px] min-[64rem]:gap-8 lg:gap-10">
+          <div className="min-w-0">
+            <EntryLink href={href} entry="home" aria-label={`${scene.title} 시작`} className="relative block aspect-[4/3] overflow-hidden border-2 border-ink-fixed bg-ink-fixed md:aspect-[16/10]">
+              {scene.stage ? (
+                <Stage
+                  spec={{ ...scene.stage, hero: look.hero, wear: look.wear, hairColor: look.hairColor }}
+                  reduced={reduced}
+                  state={{ partnerMotion: "idle", partnerKey: scene.number, talkKey: scene.number, reaction: null, partnerLine: scene.partnerLine }}
+                />
+              ) : (
+                <span className="grid h-full place-items-center p-6 text-center font-line text-display-sm">{scene.partnerLine ?? scene.title}</span>
+              )}
+            </EntryLink>
+            <div className="mt-4 flex flex-col gap-3 min-[64rem]:flex-row min-[64rem]:items-center min-[64rem]:justify-between min-[64rem]:gap-6">
+              <div aria-live="polite" aria-atomic="true" className="min-w-0">
+                <h3 className="font-poster text-display-sm leading-tight lg:text-display">{scene.title}</h3>
+                <p className="mt-1 flex items-center gap-1.5 text-ui text-fg-muted"><MapPin />{scene.place}</p>
+              </div>
+              <BlockLink href={href} entry="home" primary className="mx-0.5 shrink-0 min-[64rem]:min-w-56">{answerCta(scene.relation)}</BlockLink>
+            </div>
+          </div>
+          <div className="min-w-0">
+            {/* 작은 화면에서는 네 컷을 한 줄에 놓아 다른 장면을 골라도 무대와 시작 버튼이 함께 보인다. */}
+            {others.length > 0 && (
+              <div role="group" aria-label="장면 미리 보기" className="grid grid-cols-4 items-start gap-2.5 md:grid-cols-1">
+                {[next, ...others].map((item) => {
+                  const active = item.id === scene.id;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      aria-pressed={active}
+                      onClick={() => setSelected(item.id)}
+                      className={`group flex min-w-0 flex-col items-stretch gap-1.5 text-left md:w-full md:flex-row md:items-center md:gap-3 md:p-2 min-[64rem]:p-3 ${active ? "md:bg-ink-fixed" : "text-fg-muted hover:text-fg"}`}
+                    >
+                      <span className={`relative block shrink-0 md:w-2/5 min-[64rem]:w-28 lg:w-32 ${active ? "ring-2 ring-pink" : "group-hover:ring-2 group-hover:ring-white"}`}>
+                        <SceneThumb stage={item.stage} className="aspect-[4/3] w-full" />
+                        {active && (
+                          <span className="absolute bottom-0 right-0 grid size-5 place-items-center bg-pink"><Check /></span>
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        {item === next && <span className="text-meta text-fg-muted max-md:sr-only md:block">이어서 할 장면</span>}
+                        <span className="line-clamp-2 text-meta font-bold leading-snug md:text-ui min-[64rem]:text-title">{item.title}</span>
+                        {fresh.includes(item.id) && <span className="font-label text-meta">NEW</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {run !== undefined && <div className="mt-5"><RunSteps done={run} /></div>}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function HomeShelf({ scenes }: { scenes: ShelfScene[] }) {
   const { returning, cleared, fresh } = useVisitor(scenes);
   const run = useRun();
@@ -168,82 +252,52 @@ export function HomeShelf({ scenes }: { scenes: ShelfScene[] }) {
   // 방금 한 장면은 기록의 마지막 장면이다. 특집·연속극 안이면 그 모음을 이어 간다
   const next = upNext(order, cleared, cleared.at(-1));
   const [lead, ...rest] = live;
-  const others = order.filter((s) => !isFeatureSlug(s.category) && s.id !== next?.id && !cleared.includes(s.id)).slice(0, 4);
-  // 하던 장면 셋이 있을 때만 "내 영어 말투"까지의 세 칸 막대를 그림 위에 단다(개발자 팩은 셋으로 세지 않는다)
+  const others = order.filter((s) => !isFeatureSlug(s.category) && s.id !== next?.id && !cleared.includes(s.id)).slice(0, 3);
+  // 하던 장면 셋이 있을 때만 "내 영어 말투"까지의 세 칸 막대를 제목 아래에 둔다(개발자 팩은 셋으로 세지 않는다)
   const runDone = FEATURES.run && next && next.category !== "dev" && run.scenes.length > 0 && run.scenes.length < RUN_SIZE ? run.scenes.length : undefined;
   const done = countDone(scenes, cleared);
   return (
-    // 데스크톱은 왼쪽 넓은 칸에 할 장면과 모음을, 오른쪽 좁은 칸에 내 기록을 둔다. 모바일은 할 장면이 먼저다
-    <section className="flex animate-fade flex-col px-4 pb-2 pt-3 md:px-0 md:pb-6 md:pt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
-      <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
-        <h2 className="mb-2 text-body font-bold lg:hidden">{next ? "이어서 할 장면" : "모든 장면을 다 해 봤어요"}</h2>
-        {next ? (
-          <FeaturedScene scene={next} fresh={fresh.includes(next.id)} run={runDone} />
-        ) : (
-          <BlockLink href={`/scenes/${order.find((s) => !isFeatureSlug(s.category))?.number ?? 1}`} entry="home" primary className="mt-4">
-            처음부터 다시 하기
-          </BlockLink>
-        )}
-        {lead ? (
-          lead.feature.slug === "xmas" ? (
-            <XmasBanner scenes={lead.scenes} next={lead.next} done={lead.done} className="mt-8" />
-          ) : (
-            <FeatureCard lane={lead} className="mt-8" />
-          )
-        ) : (
-          others.length > 0 && (
+    <>
+      {next && <ScenePicker key={next.id} next={next} others={others} fresh={fresh} total={scenes.length} run={runDone} />}
+      <section className="mx-auto flex w-full max-w-[1080px] animate-fade flex-col px-4 pb-2 pt-6 md:px-8 md:py-8 min-[64rem]:grid min-[64rem]:grid-cols-[minmax(0,1fr)_360px] min-[64rem]:items-start min-[64rem]:gap-x-8 lg:max-w-[1200px] lg:gap-x-10">
+        <div className="order-2 min-w-0 min-[64rem]:col-start-1">
+          {!next && (
             <>
-              <p className="mt-8 text-body font-bold">다른 장면</p>
-              <ul className="stagger mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                {/* 모바일은 두 개만, 넓은 왼쪽 칸이 생기는 데스크톱은 네 개까지 */}
-                {others.map((s, i) => (
-                  <li key={s.id} className={i >= 2 ? "max-lg:hidden" : undefined}>
-                    <SceneCard scene={s} done={false} fresh={fresh.includes(s.id)} />
-                  </li>
-                ))}
-              </ul>
+              <h2 className="mb-3 font-poster text-display-sm md:text-display">모든 장면을 다 해 봤어요</h2>
+              <BlockLink href={`/scenes/${order.find((s) => !isFeatureSlug(s.category))?.number ?? 1}`} entry="home" primary>
+                처음부터 다시 하기
+              </BlockLink>
+              <Link href="/scenes" className="flex min-h-11 items-center gap-2 font-label text-ui">전체 장면 {scenes.length}개 <Arrow /></Link>
             </>
-          )
-        )}
-        <CollectionTiles lanes={rest} groups={groups} cleared={cleared} />
-      </div>
-      <div className="contents lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:gap-6">
-        {FEATURES.review && !reviewAfter && <ReviewToday className="order-1 mb-7 lg:mb-0" />}
-        <div className="order-4 mt-8 lg:mt-0 lg:border-2 lg:border-ink lg:bg-card-raised lg:p-4">
-          {FEATURES.streak ? <TodayGoals bare /> : <VoiceCard compact />}
-          {FEATURES.rewards && <NextGoal />}
+          )}
+          {lead && (lead.feature.slug === "xmas" ? (
+            <XmasBanner scenes={lead.scenes} next={lead.next} done={lead.done} />
+          ) : (
+            <FeatureCard lane={lead} />
+          ))}
+          <CollectionTiles lanes={rest} groups={groups} cleared={cleared} />
         </div>
-        {FEATURES.review && reviewAfter && <ReviewToday className="order-3 mt-8 lg:mt-0" />}
-        <div className="order-5 mt-6 lg:mt-0">
-          <AllOpenNotice done={cleared.length} />
-          <div className="blk-frame blk-strong">
-            <ul className="blk divide-y-2 divide-line bg-card-raised text-ink">
-              <li>
-                <Link href="/expressions" className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-ink/5">
-                  <span>
-                    <span className="block text-body font-semibold">표현 모음</span>
-                    <span className="mt-0.5 block text-meta text-ink-subtle">모은 표현 {done * PAIRS_PER_SCENE}개</span>
-                  </span>
-                  <Arrow />
-                </Link>
-              </li>
-              <li>
-                <Link href="/scenes" className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-ink/5">
-                  <span>
-                    <span className="block text-body font-semibold">전체 장면</span>
-                    <span className="mt-0.5 block text-meta text-ink-subtle">장면 {scenes.length}개</span>
-                  </span>
-                  <Arrow />
-                </Link>
-              </li>
-            </ul>
+        <div className="contents min-[64rem]:sticky min-[64rem]:top-6 min-[64rem]:col-start-2 min-[64rem]:row-start-1 min-[64rem]:flex min-[64rem]:flex-col min-[64rem]:gap-6">
+          {FEATURES.review && !reviewAfter && <ReviewToday className="order-1 mb-7 lg:mb-0" />}
+          <div className="order-4 mt-8 min-[64rem]:mt-0 min-[64rem]:border-2 min-[64rem]:border-fg min-[64rem]:bg-card-raised min-[64rem]:p-4">
+            {FEATURES.streak ? <TodayGoals bare /> : <VoiceCard compact />}
+            {FEATURES.rewards && <NextGoal />}
           </div>
+          {FEATURES.review && reviewAfter && <ReviewToday className="order-3 mt-8 lg:mt-0" />}
+          <div className="order-5 mt-6 min-[64rem]:mt-0">
+            <AllOpenNotice done={cleared.length} />
+            <Link href="/expressions" className="flex min-h-14 items-center gap-3 border-y border-line py-2.5 hover:bg-surface">
+              <span className="text-body font-semibold">표현 모음</span>
+              <span className="ml-auto text-ui tabular-nums text-fg-muted">모은 표현 {done * PAIRS_PER_SCENE}개</span>
+              <Arrow />
+            </Link>
+          </div>
+          {/* 상시 팩은 메인 경로가 아니라 오른쪽 칸(모바일은 바로 가기 아래) 맨 아래 배너로만 둔다 */}
+          {packs.some((l) => l.key === "dev") && <DevPackBanner className="blk-strong order-6 mt-5 min-[64rem]:mt-0" />}
         </div>
-        {/* 상시 팩은 메인 경로가 아니라 오른쪽 칸(모바일은 바로 가기 아래) 맨 아래 배너로만 둔다 */}
-        {packs.some((l) => l.key === "dev") && <DevPackBanner className="blk-strong order-6 mt-5 lg:mt-0" />}
-      </div>
+      </section>
       <ThumbStudio />
-    </section>
+    </>
   );
 }
 

@@ -3,11 +3,11 @@ import { introOf } from "@/features/lang/intent";
 import { type Choice, type Verdict } from "./types";
 
 // 선택지 번호. 평소에는 테두리만 두고, 지금 고른 줄에만 먹색을 칠해 화면에서 먹색이 한 곳에만 남게 한다
-// 고르기 전 보기에서는 손을 올리면 번호 칸이 먹색으로 뒤집히며 살짝 기운다
+// 고르기 전 보기에서는 손을 올리면 번호 칸에 핑크색이 들어오며 살짝 기운다
 export function Num({ n, dark = false, hover = false }: { n: number; dark?: boolean; hover?: boolean }) {
   return (
     <span
-      className={`grid size-6 shrink-0 place-items-center font-label text-ui transition-transform duration-fast ${dark ? "bg-ink text-fg" : "border-2 border-line text-ink-muted"} ${hover ? "group-hover:-rotate-6 group-hover:border-ink group-hover:bg-ink group-hover:text-white" : ""}`}
+      className={`grid size-6 shrink-0 place-items-center font-label-strong text-ui transition-transform duration-fast md:size-8 ${dark ? "bg-ink text-fg" : "bg-surface-strong text-ink"} ${hover ? "group-hover:-rotate-6 group-hover:bg-pink group-hover:text-ink-fixed group-focus-visible:bg-pink group-focus-visible:text-ink-fixed" : ""}`}
     >
       {n}
     </span>
@@ -33,7 +33,8 @@ export function heardSaid(choice: Pick<Choice, "tags" | "verdict"> | string) {
 }
 
 // 살짝 기운 채로 찍히는 인상 도장. 픽셀 무대에 맞게 부드럽게 커지지 않고 몇 프레임으로 끊어서 쾅 찍힌다
-export function VerdictStamp({ choice, pop = false, delay = 60 }: { choice: Choice; pop?: boolean; delay?: number }) {
+// big: 결과 카드에서 쓰는 크기. 넓은 화면에서는 무대가 크니 도장도 한 단계 키운다
+export function VerdictStamp({ choice, pop = false, delay = 60, big = false }: { choice: Choice; pop?: boolean; delay?: number; big?: boolean }) {
   const t = useCopy();
   const v = VERDICTS[choice.verdict];
   const label = t.verdicts[choice.verdict].label;
@@ -42,7 +43,7 @@ export function VerdictStamp({ choice, pop = false, delay = 60 }: { choice: Choi
     <span
       role="img"
       aria-label={t.heardAria(heard, choice.trap ? `${label} · ${t.traps[choice.trap]}` : label)}
-      className={`-rotate-3 inline-block border-2 border-ink px-1.5 py-1 font-label-strong text-meta leading-none text-ink outline-2 outline-offset-1 outline-ink ${v.color} ${pop ? "animate-stamp" : ""}`}
+      className={`-rotate-3 inline-block border-2 border-ink px-1.5 py-1 font-label-strong text-meta leading-none text-ink outline-2 outline-offset-1 outline-ink ${big ? "md:px-2 md:py-1.5 md:text-ui" : ""} ${v.color} ${pop ? "animate-stamp" : ""}`}
       style={pop ? { animationDelay: `${delay}ms` } : undefined}
     >
       {heard}
@@ -80,9 +81,4 @@ export function StakesNote({ stakes, plain = false }: { stakes: "small" | "big";
   const t = useCopy();
   if (plain) return <span className="text-meta text-ink-subtle">· {t.stakes[stakes]}</span>;
   return <span className="block text-meta text-ink-subtle">{t.stakes[stakes]}</span>;
-}
-
-// 맞고 틀림은 결과의 주인공이 아니라서 맨 아래 줄에 작은 글자로만 둔다. 앞에 붙이던 판정 색 칸은 뜻을 알 수 없어 뺐다(색은 도장이 맡는다)
-export function VerdictNote({ choice }: { choice: Choice }) {
-  return <span className="text-meta text-ink-subtle">{useCopy().verdicts[choice.verdict].label}</span>;
 }
