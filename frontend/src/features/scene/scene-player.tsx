@@ -599,8 +599,9 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
 
   // 메뉴처럼 숫자 키 1·2·3으로도 보기를 고른다. 보기가 보이는 동안(질문과 결과 비교)만 받는다
   const choosing = !leading && !wrapped && phase !== "transition";
-  // 보리는 내 말이 끝난 뒤에 반응한다. 겉말이 속마음으로 바뀔 때 업로드가 끝난다.
-  const uploadScene = scene.id === "first-upload" && !later && choosing && spec.set === "living" && spec.partner === "bori";
+  // 무대 flags에 upload가 있는 장면은 탁자 위 노트북이 내 말에 따라 움직인다. 통하는 말이면 업로드가 끝난다.
+  // 상대는 내 말이 끝날 때까지 듣고 있다가 반응한다
+  const uploadScene = !later && choosing && Boolean(spec.flags?.includes("upload"));
   const listening = uploadScene && !!stageChoice && !partnerReacts && !reduced;
   const uploading = uploadScene && partnerReacts && stageChoice?.verdict === "good";
 
@@ -910,7 +911,7 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                   meNoteKey: prize?.id,
                   partnerProp: heldPartner ?? stageChoice?.partnerProp ?? stageSituation.partnerIdle.prop,
                   upload: uploadScene ? (uploading ? (speaking ? "sending" : "sent") : "waiting") : undefined,
-                  partnerMotion: listening ? "idle" : uploadScene && stageChoice?.id === "cheer-up" ? "shrug" : beat
+                  partnerMotion: listening ? "idle" : beat
                     ? beat.who === "partner" && beat.motion
                       ? beat.motion
                       : stageSituation.partnerIdle.motion

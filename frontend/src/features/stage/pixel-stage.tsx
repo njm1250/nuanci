@@ -763,7 +763,7 @@ export function PixelStage({
             prop={partnerProp}
             flatFloor={Boolean(plate)}
             plate={plate?.meta}
-            uploadSpeech={!!state?.upload && !!state.partnerSpeaks}
+            talkMouth={!!state?.partnerSpeaks}
             talkKey={lineKey(partnerSpoken)}
             talkLine={partnerSpoken}
             voice="partner"

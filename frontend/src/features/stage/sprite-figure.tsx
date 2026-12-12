@@ -193,7 +193,7 @@ export function SpriteFigure({
   talkKey = 0,
   talkLine,
   voice,
-  uploadSpeech,
+  talkMouth,
   light,
   fx,
   hairColor,
@@ -222,7 +222,8 @@ export function SpriteFigure({
   talkKey?: number;
   talkLine?: string;
   voice?: "me" | "partner";
-  uploadSpeech?: boolean;
+  // 앉은 보리처럼 표정 칸에 말하는 입이 없는 시트에, 말하는 동안 작은 입을 덧붙인다
+  talkMouth?: boolean;
   // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
   light?: ReactionLight;
   // 주인공 머리색 id. 주면 시트의 머리 칸(<이름>-hair.png)만 그 색 단계로 다시 칠한다
@@ -555,7 +556,7 @@ export function SpriteFigure({
       )}
       {sprite && (
         <mesh ref={mesh}>
-          {uploadSpeech && !reduced && name === "bori-sit" && sprite.meta.cell === 128 && (
+          {talkMouth && !reduced && name === "bori-sit" && sprite.meta.cell === 128 && (
             <group ref={lips} visible={false}>
               <mesh>
                 <planeGeometry />
