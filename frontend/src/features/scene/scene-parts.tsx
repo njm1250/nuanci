@@ -163,7 +163,6 @@ export function ResultBody({
   whyDelay = 0,
   intent,
   partner,
-  compare,
 }: {
   // 아직 통하는 말을 못 찾았을 때 나머지 보기의 안내를 '이렇게 말해 보기'로 바꾼다
   retry?: boolean;
@@ -174,8 +173,6 @@ export function ResultBody({
   // 지금 펼친 카드에서 "하고 싶던 말 → 들린 느낌" 줄을 만드는 데 쓴다
   intent?: string;
   partner?: StageSpec["partner"];
-  // 반응을 들은 말 중 지금 고른 말과 다른 첫 답
-  compare?: Choice;
   // 무대에서 상대가 아직 반응하기 전. 반응·인상·해설을 비워 두고 무대에 눈이 가게 한다. 반응이 뜨면 인상과 해설은 한 박자 뒤에 온다
   waiting?: boolean;
   partnerName?: string;
@@ -222,31 +219,20 @@ export function ResultBody({
         {/* 하려던 말과 들린 뜻을 이름표를 붙여 나란히 둔다. 이름표가 없으면 한국어 문장이 그렇게 들린 것처럼 읽혔다 */}
         {!waiting && (
           <span key={`heard-${verdictKey}`} className="mt-2 block animate-fade md:mt-3">
-            <span className="block bg-surface px-3 py-2 md:p-4">
-              <span className="flex items-center gap-3">
-                {partner && <PartnerFace partner={partner} expression={choice.expression} size={48} />}
-                <span className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.5">
-                  {said && (
-                    <>
-                      <span className="text-meta text-ink-muted">{t.meant}</span>
-                      <span className="text-ui font-semibold leading-snug">{said}</span>
-                    </>
-                  )}
-                  <span className="text-meta text-ink-muted">{t.heard}</span>
-                  <span className="flex min-w-0">
-                    <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
-                  </span>
+            <span className="flex items-center gap-3 bg-surface px-3 py-2 md:p-4">
+              {partner && <PartnerFace partner={partner} expression={choice.expression} size={48} />}
+              <span className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.5">
+                {said && (
+                  <>
+                    <span className="text-meta text-ink-muted">{t.meant}</span>
+                    <span className="text-ui font-semibold leading-snug">{said}</span>
+                  </>
+                )}
+                <span className="text-meta text-ink-muted">{t.heard}</span>
+                <span className="flex min-w-0">
+                  <VerdictStamp choice={choice} pop={!reduced} delay={heardAt} />
                 </span>
               </span>
-              {compare && (
-                <span className="mt-2 flex items-center gap-3 border-t border-line pt-2 md:mt-3 md:pt-3">
-                  {partner && <span className="grid w-12 shrink-0 justify-center"><PartnerFace partner={partner} expression={compare.expression} size={32} /></span>}
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="font-line text-say leading-snug">{compare.line}</span>
-                    <VerdictStamp choice={compare} />
-                  </span>
-                </span>
-              )}
             </span>
             {choice.why && <LateWhy text={choice.why} delay={whyDelay} reduced={reduced} />}
           </span>

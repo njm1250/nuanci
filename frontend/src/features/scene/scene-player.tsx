@@ -1196,14 +1196,14 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                   <span key={`tint-${f.reactionKey}`} aria-hidden className={`pointer-events-none absolute inset-0 animate-tint ${VERDICTS[c.verdict].color}`} />
                                 )}
                                 <span className="relative block">
-                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} partner={spec.partner} compare={compare} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
+                                  <ResultBody choice={c} n={i + 1} mine={c.id === pickedId} active showTrap={preview} showMeaning={meaningOn} revealed verdictKey={f.reactionKey} share={shareOf(c)} meta={false} intent={situation.intent} partner={spec.partner} waiting={!cardRevealed} partnerName={scene.partnerName} reduced={reduced} whyDelay={unresolved && !reduced ? WHY_DELAY : 0} />
                                   {/* 반응이 오기 전에는 고른 말과 점 셋만 둔다. 빈 카드에 '내 선택'·'더 보기'만 먼저 보이면 무엇을 기다리는지 모른다 */}
                                   {cardRevealed && (
                                     <span className="mt-2 block animate-fade border-t border-line md:mt-3">
                                       {/* 더 보기: 상대가 입 밖으로 한 영어와 긴 해설, 고른 비율. 처음 보는 결과에는 도장과 한두 줄 해설만 둔다 */}
                                       {/* 펼칠 때 높이를 짧게 열어, 아래 버튼 줄이 한 번에 툭 밀려 내려가지 않게 한다 */}
                                       <Expand as="span" open={detailOpen}>
-                                        <span className="block pt-3 text-ui leading-[1.6] text-ink-muted">
+                                        <span aria-hidden={!detailOpen} className="block pt-3 text-ui leading-[1.6] text-ink-muted">
                                           {c.says && (
                                             <span className="mb-2 block">
                                               <span className="text-meta text-ink-subtle">{t.partnerSaid}</span>
@@ -1214,17 +1214,27 @@ function SceneRun({ scene: original, order = [], teaser: guessTeaser = null, nex
                                           {c.stakes && <span className="mt-2 block"><StakesNote stakes={c.stakes} /></span>}
                                           {(isFriend(c) || (shareOf(c) ?? 0) > 0) && <PickMeta mine={c.id === pickedId} friend={isFriend(c)} share={shareOf(c)} className="mt-2" />}
                                         </span>
+                                        {compare && (
+                                          <span aria-hidden={!detailOpen} className="mt-3 block border-t border-line pt-3">
+                                            <span className="block text-meta text-ink-muted">{t.earlierAnswer}</span>
+                                            <span className="mt-1 block font-line text-say leading-snug">{compare.line}</span>
+                                            <span className="mt-1 flex items-baseline gap-2 text-ui">
+                                              <span className="shrink-0 text-meta text-ink-muted">{t.heard}</span>
+                                              {compare.tags[1] ?? compare.tags[0] ?? t.verdicts[compare.verdict].stamp}
+                                            </span>
+                                          </span>
+                                        )}
                                       </Expand>
                                       <span className="flex flex-wrap items-center justify-between gap-x-3">
-                                        {/* 펼칠 해설이 없는 보기("내 말")에는 더 보기를 두지 않는다. 오른쪽 문제 내기 자리는 그대로 둔다 */}
-                                        {c.detail || c.says ? (
+                                        {/* 결과에는 지금 고른 말의 반응만 남기고, 이전 답은 해설을 펼쳤을 때 글로 비교한다. */}
+                                        {c.detail || c.says || compare ? (
                                           <button
                                             type="button"
                                             onClick={() => setDetailKey(detailOpen ? null : f.reactionKey)}
                                             aria-expanded={detailOpen}
                                             className="flex min-h-11 items-center gap-1.5 text-ui font-semibold text-ink hover:underline hover:underline-offset-4"
                                           >
-                                            {detailOpen ? t.fold : t.why}
+                                            {detailOpen ? t.fold : compare ? t.compare : t.why}
                                             <Caret open={detailOpen} />
                                           </button>
                                         ) : (
