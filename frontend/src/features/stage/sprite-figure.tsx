@@ -193,6 +193,7 @@ export function SpriteFigure({
   talkKey = 0,
   talkLine,
   voice,
+  uploadSpeech,
   light,
   fx,
   hairColor,
@@ -221,6 +222,7 @@ export function SpriteFigure({
   talkKey?: number;
   talkLine?: string;
   voice?: "me" | "partner";
+  uploadSpeech?: boolean;
   // 반응 조명(실험). 주면 반응하는 동안 감정에 맞는 빛을 받는다
   light?: ReactionLight;
   // 주인공 머리색 id. 주면 시트의 머리 칸(<이름>-hair.png)만 그 색 단계로 다시 칠한다
@@ -335,6 +337,7 @@ export function SpriteFigure({
   const mesh = useRef<THREE.Mesh>(null!);
   // 발밑 그림자. 배경 그림 위에서는 3D 바닥 앞면이 없어서, 카메라를 보게 세워 발 바로 밑에 붙인다
   const shadow = useRef<THREE.Mesh>(null);
+  const lips = useRef<THREE.Group>(null);
   const started = useRef({ key: motionKey, at: 0 });
   const talking = useRef({ key: talkKey, at: -99 });
   const beats = useMemo(() => mouthBeats(talkLine ?? ""), [talkLine]);
@@ -379,11 +382,26 @@ export function SpriteFigure({
         if (now >= nextBlink.current) index = meta.blink[String(index)];
       }
     }
-    // 앉은 자세 시트에는 동작 줄이 없어서, 앉아 있는 동안에는 표정과 숨쉬기만 보여 준다
+    // 시트에 해당 동작이 없으면 표정과 숨쉬기를 유지한다
     const m = motion !== "idle" ? meta.motions[motion] : undefined;
     if (m && !reduced) {
       const step = frameAt(m, (now - started.current.at) * 1000);
       if (step !== null) index = m.frames[step];
+    }
+    // 앉은 보리의 표정 칸에는 talk가 없다. 고개가 돌아간 동작 칸은 건너뛰고
+    // 숨쉬기 칸의 주둥이 위치에만 작은 입을 붙인다. 좌표는 원본 시트 기준이다.
+    if (lips.current) {
+      const frame = expression ? meta.exprIdle?.[expression]?.indexOf(index) ?? -1 : -1;
+      const level = voice ? speechLevel(voice) : -1;
+      const shape = level >= 0 ? mouthFromLevel(meter.current, level, now) : mouthAt(beats, now - talking.current.at);
+      const puzzled = expression === "puzzled";
+      const smile = expression === "delighted";
+      lips.current.visible = frame >= 0 && shape > 0 && (puzzled || smile || expression === "awkward");
+      const x = puzzled ? 69 : smile ? 64 : 66;
+      const y = (puzzled ? 69 : 67) + (frame >= 2 && frame <= 4 ? 1 : 0);
+      const h = shape === 2 ? 5 : 3;
+      lips.current.position.set((x - 64) / 128, (64 - y - h / 2) / 128, 0.002);
+      lips.current.scale.set((smile ? 8 : 6) / 128, h / 128, 1);
     }
     setCell(texture, meta, index);
 
@@ -537,6 +555,18 @@ export function SpriteFigure({
       )}
       {sprite && (
         <mesh ref={mesh}>
+          {uploadSpeech && !reduced && name === "bori-sit" && sprite.meta.cell === 128 && (
+            <group ref={lips} visible={false}>
+              <mesh>
+                <planeGeometry />
+                <meshBasicMaterial color="#63292b" toneMapped={false} transparent />
+              </mesh>
+              <mesh position={[0, -0.22, 0.001]}>
+                <planeGeometry args={[0.6, 0.38]} />
+                <meshBasicMaterial color="#fc8a82" toneMapped={false} transparent />
+              </mesh>
+            </group>
+          )}
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial key={bodyMat.onBeforeCompile ? `lit-${hairColor ?? ""}` : "flat"} map={sprite.texture} color={tint} transparent alphaTest={0.5} toneMapped={false} {...bodyMat} />
         </mesh>
@@ -641,7 +671,7 @@ type Plate = { meta: PlateMeta; texture: THREE.Texture; front?: THREE.Texture };
 const cornerAt = new THREE.Vector3();
 // 배경 그림의 왼쪽·아래 모서리(화면 픽셀, 아래에서 위로 센다). 바닥 줄이 무대 바닥에, 가로 가운데가 무대 가운데에 온다.
 // 배경과 앉은 인물이 같은 계산을 써야 좌석이 칸 단위로 맞는다
-function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
+export function plateCorner(state: RootState, { width, height, floor }: PlateMeta) {
   const unit = 1 / (state.camera.zoom * state.viewport.dpr);
   const half = { x: (state.size.width * state.viewport.dpr) / 2, y: (state.size.height * state.viewport.dpr) / 2 };
   const v = cornerAt.set(0, 0, -1.25).applyMatrix4(state.camera.matrixWorldInverse);
