@@ -3,11 +3,12 @@
 #  1) 원본: 대사 한 줄 = mp3 하나(~/.cache/nuanci-voice/masters, git 밖). "말한 사람|문장" 해시로 이름을 짓고, 목소리·모델·설정이
 #     바뀌었거나 없는 줄만 ElevenLabs를 부른다. 원본이 진짜 소스라 TTS 비용은 바뀐 줄에만 든다.
 #  2) 배포: 장면 단계(base·followUp)마다 대사를 한 파일로 이어 붙인 묶음(Opus webm + 옛 Safari용 AAC m4a)과 줄별 위치표
-#     (frontend/public/voice/<장면id>.json, git 밖). 묶음 파일 이름에 내용 해시를 넣어 1년 캐시해도 고치면 새 주소가 된다.
+#     (frontend/public/voice/<장면id>.json, git 밖). 묶음 파일 이름에 입력(원본 내용·순서·음량·간격·인코더)과 실제 결과 바이트의 해시를 넣어
+#     1년 캐시해도 고치면 새 주소가 되고, 그대로면 다시 돌려도 같은 주소·같은 파일을 쓴다(인코딩 0회). 무엇으로 만들었는지는 ~/.cache/nuanci-voice/bundles 에 둔다.
 #     --upload 를 붙이면 S3(VOICE_BUCKET, 기본 nuanci-voice-190936935569)에 올린다. 운영은 CloudFront로 거기서 읽는다(NEXT_PUBLIC_VOICE_BASE).
 #     위치표(.json)는 이름이 그대로라 5분 캐시, 묶음은 1년 캐시. 옛 묶음은 지우지 않는다(이미 받아 간 위치표가 가리킬 수 있다)
 # 사용: python3 scripts/voice/make-voices.py 장면수 [--provider=gemini] [--upload]   (로컬 프런트 :3000 의 /api/scenes 를 읽는다. 키: .env.local ELEVENLABS_API_KEY, .env.production NUANCI_GEMINI_API_KEY)
-import base64, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import base64, functools, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,8 @@ API = "http://localhost:3000/api"
 MODEL = "eleven_v3"
 SETTINGS = {"stability": 0.3}
 # 캐릭터별 목소리는 cast.json. elevenlabs가 1순위이고, 결제·한도·키 문제로 막히면 gemini로 만든다(--provider gemini로 강제할 수도 있다)
-CAST = json.loads((Path(__file__).parent / "cast.json").read_text())
+CAST_PATH = Path(__file__).parent / "cast.json"
+CAST = json.loads(CAST_PATH.read_text()) if CAST_PATH.exists() else {}
 # Gemini TTS는 모델마다 하루 요청 한도(Tier 1에서 100회)가 따로 있다. 하루 한도에 걸리면 다음 모델로 넘어간다
 GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-pro-preview-tts"]
 gemini_model = 0
@@ -27,6 +29,8 @@ eleven_down = FORCED == "gemini"
 
 
 def cast_of(speaker: str) -> dict:
+    if not CAST:
+        raise SystemExit(f"{CAST_PATH} 없음. cast.example.json 을 보고 만든다")
     return CAST.get(speaker) or CAST["default"]
 
 
@@ -51,6 +55,27 @@ def duration(path: Path) -> float:
 
 def key(speaker: str, text: str) -> str:
     return hashlib.sha256(f"{speaker}|{text}".encode()).hexdigest()[:16]
+
+
+def put(path: Path, data: bytes):
+    """쓰다 끊겨도 반쪽 파일이 남지 않게 옆 임시 파일에 쓰고 바꿔 끼운다. 임시 이름은 매번 달라 동시에 돌려도 겹치지 않는다"""
+    fd, part = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.chmod(part, 0o644)
+        os.replace(part, path)
+    except BaseException:
+        Path(part).unlink(missing_ok=True)
+        raise
+
+
+def put_if_changed(path: Path, text: str) -> bool:
+    data = text.encode()
+    if path.exists() and path.read_bytes() == data:
+        return False
+    put(path, data)
+    return True
 
 
 def get(path):
@@ -245,30 +270,117 @@ LEVEL = ("acompressor=threshold=-20dB:ratio=3:attack=5:release=120:makeup=1,"
          "alimiter=limit=0.7:attack=2:release=60:level=false")
 
 
+# 묶음 만드는 방식(이어 붙이기·위치 계산)을 바꾸면 올린다. 올리면 모든 묶음을 새 주소로 다시 만든다
+BUNDLE_VERSION = 1
+RATE = 48000
+# bitexact: 같은 소리를 다시 인코딩해도 같은 바이트가 나오게 한다(WebM은 이것 없이 매번 무작위 ID가 들어간다)
+ENCODERS = {"webm": ["-c:a", "libopus", "-b:a", "32k", "-application", "voip", "-fflags", "+bitexact"],
+            "m4a": ["-c:a", "aac", "-b:a", "48k", "-fflags", "+bitexact"]}
+
+
+def digest(x) -> str:
+    return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@functools.cache
+def ffmpeg_id() -> str:
+    """ffmpeg를 올리면 인코더 결과가 달라질 수 있어 판 정보 전체를 입력에 넣는다"""
+    return digest(subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True, check=True).stdout)
+
+
+def bundle_recipe(rows: list) -> str:
+    """묶음 소리(PCM)와 위치표를 정하는 입력 전체의 해시: 원본 내용·순서·음량·간격·샘플레이트·만드는 방식·ffmpeg 판"""
+    src = [[speaker, text, file_hash(MASTERS / f"{key(speaker, text)}.mp3")] for speaker, text, _ in rows]
+    return digest({"v": BUNDLE_VERSION, "ffmpeg": ffmpeg_id(), "level": LEVEL, "gap": GAP, "rate": RATE, "rows": src})
+
+
+def bundle_name(bundle: str, ext: str, recipe: str, out_hash: str) -> str:
+    """입력·인코더 설정·실제 결과 바이트를 함께 해시한 이름. 결과 바이트가 하나라도 다르면 주소도 달라져,
+    1년 캐시된 주소에 다른 바이트가 들어가지 않는다(ffmpeg -version에 안 드러나는 인코더 교체, 다른 환경)"""
+    return f"{bundle}-{digest([recipe, ext, ENCODERS[ext], out_hash])[:12]}.{ext}"
+
+
+def mix(tmp: Path, rows: list) -> tuple[Path, list]:
+    """원본들을 음량을 맞춰 한 WAV로 잇고, 줄마다 [시작, 길이](ms)를 줄 순서대로 돌려준다"""
+    run("-f", "lavfi", "-t", str(GAP), "-i", f"anullsrc=r={RATE}:cl=mono", "-c:a", "pcm_s16le", str(tmp / "gap.wav"))
+    parts, spans, at = [], [], 0.0
+    for i, (speaker, text, _) in enumerate(rows):
+        wav = tmp / f"{i}.wav"
+        run("-i", str(MASTERS / f"{key(speaker, text)}.mp3"), "-af", LEVEL, "-ar", str(RATE), "-ac", "1", "-c:a", "pcm_s16le", str(wav))
+        d = duration(wav)
+        spans.append([round(at * 1000), round(d * 1000)])
+        parts += [wav, tmp / "gap.wav"]
+        at += d + GAP
+    (tmp / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+    run("-f", "concat", "-safe", "0", "-i", str(tmp / "list.txt"), "-c:a", "pcm_s16le", str(tmp / "all.wav"))
+    return tmp / "all.wav", spans
+
+
+def spans_ok(spans, n: int) -> bool:
+    """줄 수만큼 [시작, 길이] 정수 쌍이 있고, 첫 줄이 0에서 시작해 줄마다 앞 줄 끝 + 간격에 붙어 있는가(반올림 오차 2ms)"""
+    if not isinstance(spans, list) or len(spans) != n:
+        return False
+    at = 0
+    for x in spans:
+        if not (isinstance(x, list) and len(x) == 2 and all(type(v) is int and v >= 0 for v in x) and abs(x[0] - at) <= 2):
+            return False
+        at = x[0] + x[1] + round(GAP * 1000)
+    return True
+
+
+def load_record(path: Path, bundle: str, recipe: str, n: int) -> dict | None:
+    """지난 빌드 기록. 깨졌거나, 손으로 고쳐 체크섬이 안 맞거나, 다른 묶음·다른 입력의 기록이거나, 위치표가 어긋나면 버린다"""
+    try:
+        r = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(r, dict) or r.get("check") != digest({k: v for k, v in r.items() if k != "check"}):
+        return None
+    if r.get("bundle") != bundle or r.get("recipe") != recipe or not isinstance(r.get("pcm"), str) \
+            or not spans_ok(r.get("spans"), n) or not isinstance(r.get("files"), dict):
+        return None
+    return r
+
+
 def build_step(scene_id: str, step: str, rows: list) -> dict:
-    """한 단계의 원본들을 한 묶음으로 잇고, 줄별 시작·길이(ms)를 돌려준다"""
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        run("-f", "lavfi", "-t", str(GAP), "-i", "anullsrc=r=48000:cl=mono", "-c:a", "pcm_s16le", str(tmp / "gap.wav"))
-        parts, lines, at = [], {}, 0.0
-        for i, (speaker, text, _) in enumerate(rows):
-            wav = tmp / f"{i}.wav"
-            run("-i", str(MASTERS / f"{key(speaker, text)}.mp3"), "-af", LEVEL, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav))
-            d = duration(wav)
-            lines[f"{speaker}|{text}"] = [round(at * 1000), round(d * 1000)]
-            parts += [wav, tmp / "gap.wav"]
-            at += d + GAP
-        (tmp / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts))
-        run("-f", "concat", "-safe", "0", "-i", str(tmp / "list.txt"), "-c:a", "pcm_s16le", str(tmp / "all.wav"))
-        run("-i", str(tmp / "all.wav"), "-c:a", "libopus", "-b:a", "32k", "-application", "voip", str(tmp / "a.webm"))
-        run("-i", str(tmp / "all.wav"), "-c:a", "aac", "-b:a", "48k", str(tmp / "a.m4a"))
-        h = hashlib.sha256((tmp / "a.webm").read_bytes()).hexdigest()[:12]
-        files = {}
-        for ext in ("webm", "m4a"):
-            name = f"{scene_id}-{step}-{h}.{ext}"
-            (PUBLIC / name).write_bytes((tmp / f"a.{ext}").read_bytes())
-            files[ext] = f"/voice/{name}"
-    return {**files, "lines": lines}
+    """한 단계의 원본들을 한 묶음(포맷별 파일)으로 잇고, 줄별 시작·길이(ms)를 돌려준다.
+    기록이 온전하고 입력이 그대로이며 지난 파일이 해시까지 맞으면 인코딩 없이 그대로 쓴다. 빠지거나 상한 포맷만 다시 만들고,
+    다시 이은 소리가 지난번과 다르면 남은 포맷도 다시 만든다"""
+    bundle, recipe = f"{scene_id}-{step}", bundle_recipe(rows)
+    record_path = CACHE / "bundles" / f"{bundle}.json"
+    record = load_record(record_path, bundle, recipe, len(rows))
+    outs = {}
+    for ext in ENCODERS if record else ():
+        f = record["files"].get(ext)
+        if isinstance(f, dict) and f.get("enc") == digest(ENCODERS[ext]) and isinstance(f.get("sha256"), str):
+            path = PUBLIC / bundle_name(bundle, ext, recipe, f["sha256"])
+            if path.exists() and file_hash(path) == f["sha256"]:
+                outs[ext] = f["sha256"]
+    spans, pcm = (record["spans"], record["pcm"]) if record else (None, None)
+    if len(outs) < len(ENCODERS):
+        with tempfile.TemporaryDirectory() as tmp:
+            all_wav, spans = mix(Path(tmp), rows)
+            if (now := file_hash(all_wav)) != pcm:
+                outs, pcm = {}, now
+            for ext in [e for e in ENCODERS if e not in outs]:
+                out = Path(tmp) / f"a.{ext}"
+                run("-i", str(all_wav), *ENCODERS[ext], str(out))
+                data = out.read_bytes()
+                outs[ext] = hashlib.sha256(data).hexdigest()
+                path = PUBLIC / bundle_name(bundle, ext, recipe, outs[ext])
+                if not (path.exists() and file_hash(path) == outs[ext]):
+                    put(path, data)
+        record = {"bundle": bundle, "recipe": recipe, "pcm": pcm, "spans": spans,
+                  "files": {ext: {"enc": digest(args), "sha256": outs[ext]} for ext, args in ENCODERS.items()}}
+        record["check"] = digest(record)
+        record_path.parent.mkdir(parents=True, exist_ok=True)
+        put_if_changed(record_path, json.dumps(record, ensure_ascii=False, indent=1))
+    return {**{ext: f"/voice/{bundle_name(bundle, ext, recipe, h)}" for ext, h in outs.items()},
+            "lines": {f"{speaker}|{text}": span for (speaker, text, _), span in zip(rows, spans)}}
 
 
 def main():
@@ -287,6 +399,7 @@ def main():
         for step, rows in lines_of(scene).items():
             made = []
             for speaker, text, tag in rows:
+                before = manifest.get(key(speaker, text))
                 # --no-new-boy: 짧은 머리 주인공 목소리는 이미 만든 줄만 쓰고 새로 만들지 않는다(한 장면 먼저 들어 본 뒤 나머지를 만들 때까지)
                 if speaker == "meBoy" and "--no-new-boy" in sys.argv and not (MASTERS / f"{key(speaker, text)}.mp3").exists():
                     continue
@@ -300,12 +413,13 @@ def main():
                     print(f"  멈춤: {e}. 내일 같은 명령으로 이어서 만든다(이미 만든 줄은 건너뜀)")
                     quota_hit = True
                     break
-                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+                if manifest.get(key(speaker, text)) != before:
+                    put(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=1).encode())
             if made:
                 index[step] = build_step(s["id"], step, made)
                 keep.update(Path(index[step][ext]).name for ext in ("webm", "m4a"))
         if index:
-            (PUBLIC / f"{s['id']}.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+            put_if_changed(PUBLIC / f"{s['id']}.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
             keep.add(f"{s['id']}.json")
     # 이번에 만든 묶음과 위치표만 남긴다. 옛 묶음은 주소가 달라 지워도 이미 받아 간 쪽은 그대로 동작한다
     for f in PUBLIC.iterdir():
