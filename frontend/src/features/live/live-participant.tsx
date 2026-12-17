@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { BlockLink, Panel, SpeakerTag } from "@/features/scene/block-ui";
+import { MochiAsk } from "@/features/scene/scene-parts";
+import { sfx } from "@/features/scene/sfx";
 import { sendEvent } from "@/features/scene/track";
+import { useReducedMotion } from "@/features/scene/use-scene-flow";
+import { ChoiceTile } from "./choice-tile";
 import { answer, join, myAnswer, saveSeat, seat, type LiveAnswer, type LiveTopic } from "./api";
 import { LiveResults } from "./live-results";
-import { useLiveRoom } from "./use-live-room";
+import { useLiveRoom, useResultSound } from "./use-live-room";
 
 type Pending = { choiceId: string; seq: number };
 
@@ -18,6 +22,7 @@ export function LiveParticipant({ code }: { code: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const mounted = useRef(true);
   const closed = room?.state === "CLOSED";
+  useResultSound(room?.state);
 
   useEffect(() => {
     mounted.current = true;
@@ -75,40 +80,59 @@ export function LiveParticipant({ code }: { code: string }) {
     <>
       <h1 className="sr-only">뉘앙시 라이브 {code}</h1>
       {missing ? (
-        <Notice title="없는 방" note="코드를 다시 확인해 줘" />
+        <MochiAsk>없는 방이야. 코드를 다시 봐 줘</MochiAsk>
       ) : full ? (
-        <Notice title="방이 가득 찼어" note="한 방에 300명까지 들어올 수 있어" />
+        <MochiAsk>방이 꽉 찼어. 한 방에 300명까지야</MochiAsk>
       ) : !room ? (
         <div aria-hidden className="h-40 animate-pulse bg-surface" />
       ) : room.state === "WAITING" ? (
-        <Notice title="곧 시작" note="진행자가 시작하면 여기에 한마디가 나와" />
+        <Waiting code={code} />
       ) : room.state === "OPEN" ? (
-        <Question topic={room.topic} chosen={pending?.choiceId ?? saved?.choiceId ?? null} sending={pending !== null} received={saved?.choiceId ?? null} onPick={pick} />
+        <Question topic={room.topic} chosen={pending?.choiceId ?? saved?.choiceId ?? null} sending={pending !== null} onPick={pick} />
       ) : (
         <>
           <LiveResults room={room} mine={saved?.choiceId} />
-          <BlockLink href="/" primary className="mt-8">
-            장면 하러 가기
-          </BlockLink>
+          {room.topic.talk && <MochiAsk className="mt-6">{room.topic.talk}</MochiAsk>}
+          {/* 다음으로 가는 동작은 아래 고정 자리에 둔다. 결과가 길어져도 밀려 내려가지 않는다 */}
+          <footer className="sticky bottom-0 -mx-4 mt-6 border-t border-line bg-page px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            <BlockLink href="/" primary>
+              장면 하러 가기
+            </BlockLink>
+          </footer>
         </>
       )}
     </>
   );
 }
 
-function Notice({ title, note }: { title: string; note: string }) {
+// 시작 전. 방에 제대로 들어왔다는 것만 보여 주고, Mochi가 다음에 무엇이 나오는지 말한다
+function Waiting({ code }: { code: string }) {
   return (
-    <Panel>
-      <div role="status" className="px-4 py-6 text-center">
-        <p className="font-poster text-display-sm">{title}</p>
-        <p className="mt-1.5 text-note text-ink-muted">{note}</p>
+    <div className="animate-fade">
+      <p className="font-label text-meta text-fg-subtle">{code} 방</p>
+      <p className="mt-1 font-poster text-display-sm">들어왔어</p>
+      <MochiAsk className="mt-6">진행자가 시작하면 여기에 한마디가 나와</MochiAsk>
+      <div aria-hidden className="mt-4 space-y-2.5">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="block h-12 border-2 border-dashed border-line" />
+        ))}
       </div>
-    </Panel>
+    </div>
   );
 }
 
-// 한마디와 보기 셋. 고르는 즉시 보내고, 마감 전까지 몇 번이든 바꿀 수 있다. 답을 모으는 동안에는 남이 무엇을 골랐는지 보여 주지 않는다(따라 고르지 않게)
-function Question({ topic, chosen, sending, received, onPick }: { topic: LiveTopic; chosen: string | null; sending: boolean; received: string | null; onPick: (id: string) => void }) {
+// 한마디와 보기. 고르는 즉시 보내고, 마감 전까지 몇 번이든 바꿀 수 있다. 숫자 키 1·2·3으로도 고른다.
+// 답을 모으는 동안에는 남이 무엇을 골랐는지 보여 주지 않는다(따라 고르지 않게)
+function Question({ topic, chosen, sending, onPick }: { topic: LiveTopic; chosen: string | null; sending: boolean; onPick: (id: string) => void }) {
+  const reduced = useReducedMotion();
+  const keyPick = useEffectEvent((e: KeyboardEvent) => {
+    const c = topic.choices[Number(e.key) - 1];
+    if (c && !e.metaKey && !e.ctrlKey && !e.altKey) onPick(c.id);
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", keyPick);
+    return () => window.removeEventListener("keydown", keyPick);
+  }, []);
   return (
     <div className="animate-fade">
       <Panel>
@@ -120,30 +144,27 @@ function Question({ topic, chosen, sending, received, onPick }: { topic: LiveTop
           </div>
         </div>
       </Panel>
-      <h2 id="live-ask" className="mt-6 text-body font-bold">
-        어떻게 들렸어?
-      </h2>
-      <div role="group" aria-labelledby="live-ask" className="mt-2.5 space-y-2.5">
-        {topic.choices.map((c) => {
-          const on = chosen === c.id;
-          return (
-            <button key={c.id} type="button" aria-pressed={on} onClick={() => onPick(c.id)} className="blk-btn block w-full text-left">
-              <span className={`blk flex min-h-12 items-center gap-3 px-3 py-2.5 text-ink ${on ? "bg-surface-strong" : "bg-card-raised"}`}>
-                <span aria-hidden className={`grid size-5 shrink-0 place-items-center border-2 border-ink ${on ? "bg-ink" : ""}`}>
-                  {on && <span className="size-2 bg-card" />}
-                </span>
-                <span className="min-w-0 flex-1 text-body font-semibold">{c.label}</span>
-              </span>
-            </button>
-          );
-        })}
+      <MochiAsk prompt className="mt-5">
+        <strong id="live-ask" className="block font-poster text-display-sm font-normal leading-tight">
+          어떻게 들렸어?
+        </strong>
+        <span className="mt-0.5 block text-note text-fg-muted">마감 전까지 바꿔도 돼</span>
+      </MochiAsk>
+      <div role="group" aria-labelledby="live-ask" className="mt-3 space-y-2.5">
+        {topic.choices.map((c, i) => (
+          <ChoiceTile
+            key={c.id}
+            n={i + 1}
+            label={c.label}
+            on={chosen === c.id}
+            state={sending ? "sending" : "received"}
+            reduced={reduced}
+            onPick={() => (sfx.tap(), onPick(c.id))}
+          />
+        ))}
       </div>
-      <p role="status" className="mt-3 flex min-h-6 items-center justify-end gap-1.5 font-label text-ui text-fg-muted">
-        {sending ? (
-          "보내는 중…"
-        ) : received ? (
-          "접수됨 ✓"
-        ) : null}
+      <p role="status" className="sr-only">
+        {sending ? "보내는 중" : chosen ? "접수됨" : ""}
       </p>
     </div>
   );

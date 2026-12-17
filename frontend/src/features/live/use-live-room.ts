@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { sfx } from "@/features/scene/sfx";
 import { advance, getRoom, type LiveRoom } from "./api";
 
 // 방 상태를 1~1.5초마다 묻는다. 간격을 무작위로 둬서 한 방의 휴대폰들이 한꺼번에 묻지 않게 하고, 마감된 방은 더 묻지 않는다.
@@ -37,4 +38,16 @@ const noSubscribe = () => () => {};
 // 브라우저에만 있는 값(localStorage, 주소)을 읽는다. 서버에서 그릴 때는 undefined라, 그 사이에는 틀만 보여 준다
 export function useBrowserValue<T>(read: () => T): T | undefined {
   return useSyncExternalStore(noSubscribe, read, () => undefined);
+}
+
+// 결과가 열리는 순간 도장 소리를 한 번 낸다. 어느 보기든 같은 소리라 채점처럼 들리지 않는다. 처음부터 닫힌 방을 열면 내지 않는다
+export function useResultSound(state: LiveRoom["state"] | undefined) {
+  const seenOpen = useRef(false);
+  useEffect(() => {
+    if (state === "WAITING" || state === "OPEN") seenOpen.current = true;
+    else if (state === "CLOSED" && seenOpen.current) {
+      seenOpen.current = false;
+      sfx.stamp();
+    }
+  }, [state]);
 }
