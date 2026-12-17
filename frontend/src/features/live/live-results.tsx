@@ -19,15 +19,16 @@ export function LiveResults({ room, mine, big = false }: { room: LiveRoom; mine?
         {topic.choices.map((c) => {
           const n = result.counts[c.id] ?? 0;
           return (
-            <li key={c.id} className={`grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)_auto] items-center gap-3 ${big ? "md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] md:gap-5" : ""}`}>
-              <span className={`truncate font-bold ${big ? "text-display-sm" : "text-ui"}`}>{c.short}</span>
+            // 내 답 표시는 이름 칸 아래에 둔다. 숫자 칸에 붙이면 그 줄만 막대가 짧아져 길이를 나란히 비교할 수 없다
+            <li key={c.id} className={`grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)_3rem] items-center gap-3 ${big ? "md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_6rem] md:gap-5" : ""}`}>
+              <span className="min-w-0">
+                <span className={`block truncate font-bold ${big ? "text-display-sm" : "text-ui"}`}>{c.short}</span>
+                {mine === c.id && <span className="mt-0.5 inline-block bg-surface-strong px-1.5 py-0.5 font-label text-meta text-fg">내 답</span>}
+              </span>
               <span className={`block bg-surface ${big ? "h-10" : "h-5"}`} aria-hidden>
                 <span className="block h-full bg-fg transition-[width] duration-slow" style={{ width: `${(n / most) * 100}%` }} />
               </span>
-              <span className={`flex items-center gap-2 tabular-nums ${big ? "text-display-sm" : "text-ui font-bold"}`}>
-                {n}명
-                {mine === c.id && <span className="bg-surface-strong px-1.5 py-0.5 font-label text-meta text-fg">내 답</span>}
-              </span>
+              <span className={`text-right tabular-nums ${big ? "text-display-sm" : "text-ui font-bold"}`}>{n}명</span>
             </li>
           );
         })}
