@@ -4,7 +4,10 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.security.SecureRandom
 import java.util.UUID
@@ -33,10 +36,15 @@ class RoomFull : RuntimeException("방이 가득 찼다")
 class RoomNotOpen : RuntimeException("방이 아직 열리지 않았다")
 
 // 라이브 방 저장소. 답과 마감이 엇갈려도 "마감하는 순간 접수됨으로 보이던 마지막 답이 결과에 들어간다"를 DB 잠금과 seq로 지킨다.
-// 답끼리는 방 행을 공유 잠금(FOR SHARE)으로 잡아 함께 진행하고, 마감만 방 행을 바꾸며 먼저 잡힌 답이 커밋되기를 기다린다
+// 답끼리는 방 행을 공유 잠금(FOR SHARE)으로 잡아 함께 진행하고, 마감만 방 행을 바꾸며 먼저 잡힌 답이 커밋되기를 기다린다.
+// 마감은 방 행을 바꾸기 전에 "닫는 중" 표시(live_room_gate)를 먼저 커밋한다. 표시를 본 답은 방 행을 잡지 않으므로,
+// 답이 끊이지 않아도 새 공유 잠금이 마감 앞에 계속 끼어들지 못하고 마감은 표시 전에 들어온 답만 기다린다
 @Repository
-class LiveStore(private val jdbc: JdbcClient, private val mapper: JsonMapper) {
+class LiveStore(private val jdbc: JdbcClient, private val mapper: JsonMapper, transactions: PlatformTransactionManager) {
 	private val random = SecureRandom()
+
+	// 닫는 중 표시는 마감의 트랜잭션과 따로 먼저 커밋해야 답에게 보인다
+	private val separately = TransactionTemplate(transactions).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
 
 	// 켜 둔 주제를 복사해 새 방을 만든다. 코드가 겹치면 다시 뽑는다
 	@Transactional
@@ -86,9 +94,12 @@ class LiveStore(private val jdbc: JdbcClient, private val mapper: JsonMapper) {
 
 	// 답을 저장하거나 바꾸고 지금 저장된 답을 돌려준다. 응답은 커밋한 뒤에 나가므로, 응답을 받았으면 그 답은 마감 집계에 들어간다.
 	// 방 행을 공유 잠금으로 잡아 그사이 마감이 끼어들지 못하게 하고, 마감이 먼저 잡았으면 기다렸다가 바뀐 상태(CLOSED)를 읽고 저장하지 않는다.
+	// 잡기 전에 닫는 중 표시를 잠금 없이 보고, 있으면 방 행을 잡지 않고 마감 뒤 답처럼 저장된 답과 CLOSED를 돌려준다.
+	// 이때 표시 전에 지나간 같은 참가자의 다른 답이 아직 저장 중이면 돌려주는 답이 마지막이 아닐 수 있다. 그 답은 따로 OPEN을 받고, 화면은 seq가 큰 답을 남긴다.
 	// 더 큰 seq만 저장해서, 늦게 도착한 옛 답이 새 답을 덮지 않고 같은 답을 다시 보내도 한 번만 들어간다
 	@Transactional
 	fun submit(code: String, participant: UUID, choiceId: String, seq: Int): LiveSubmitted? {
+		if (closing(code)) return answer(code, participant)?.let { LiveSubmitted(it, LiveState.CLOSED) }
 		val state = jdbc.sql("select state from live_room where code = :code for share").param("code", code).query(String::class.java).optional().orElse(null)
 			?.let(LiveState::valueOf) ?: return null
 		if (state == LiveState.OPEN) {
@@ -111,9 +122,14 @@ class LiveStore(private val jdbc: JdbcClient, private val mapper: JsonMapper) {
 			.query { rs, _ -> LiveProgress(rs.getInt(1), rs.getInt(2)) }.single()
 
 	// 마감하고 결과를 한 번만 써 둔다. 방 행을 바꾸므로 공유 잠금을 잡은 답들이 커밋될 때까지 기다리고, 그 뒤에 센다(Read Committed라 기다린 뒤의 집계에 그 답이 보인다).
+	// 방 행을 바꾸기 전에 닫는 중 표시를 따로 커밋해, 그 뒤에 오는 답이 방 행을 잡지 않게 한다. 열린 방에만 표시해서 시작 전 방에 남지 않게 한다.
 	// 이미 닫혔으면 아무것도 바꾸지 않고 저장된 결과를 돌려준다. 두 번 눌러도 결과는 하나다
 	@Transactional
 	fun close(code: String): LiveResult? {
+		separately.executeWithoutResult {
+			jdbc.sql("insert into live_room_gate (room_code) select code from live_room where code = :code and state = 'OPEN' on conflict do nothing")
+				.param("code", code).update()
+		}
 		val topic = jdbc.sql("update live_room set state = 'CLOSED', closed_at = now() where code = :code and state = 'OPEN' returning topic::text")
 			.param("code", code).query(String::class.java).optional().orElse(null)
 		if (topic == null) {
@@ -153,6 +169,9 @@ class LiveStore(private val jdbc: JdbcClient, private val mapper: JsonMapper) {
 	fun forgetParticipants() {
 		jdbc.sql("delete from live_participant where room_code in (select code from live_room where created_at < now() - interval '7 days')").update()
 	}
+
+	private fun closing(code: String): Boolean =
+		jdbc.sql("select exists (select 1 from live_room_gate where room_code = :code)").param("code", code).query(Boolean::class.java).single()
 
 	private fun topic(json: String): LiveTopic = mapper.readValue(json, LiveTopic::class.java)
 
