@@ -2,7 +2,6 @@ package com.nuanci.scene
 
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.scheduling.annotation.EnableScheduling
 import org.springframework.scheduling.annotation.Scheduled
@@ -84,10 +83,9 @@ class ContentPublisher(
 	}
 }
 
-// 저장소가 설정된 서버에서만 5초마다 발행 작업을 확인한다. 실패한 작업은 남아 있다가 다음에 다시 시도한다
+// 5초마다 발행 작업을 확인한다. 저장소가 없는 서버에서는 publishPending이 작업을 잡기 전에 돌아온다. 실패한 작업은 남아 있다가 다음에 다시 시도한다
 @Component
 @EnableScheduling
-@ConditionalOnBean(ContentStore::class)
 class ContentPublishSchedule(private val publisher: ContentPublisher) {
 	private val log = LoggerFactory.getLogger(javaClass)
 
