@@ -1,8 +1,8 @@
 package com.nuanci.scene
 
 import com.nuanci.config.NuanciProperties
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
-import org.springframework.stereotype.Component
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.core.sync.RequestBody
@@ -26,8 +26,6 @@ interface ContentStore {
 	fun putPointer(json: String, expected: String?): Boolean
 }
 
-@Component
-@ConditionalOnExpression("!'\${nuanci.content.bucket:}'.isEmpty()")
 class S3ContentStore(properties: NuanciProperties) : ContentStore {
 	private val config = properties.content
 	private val s3 = S3Client.builder()
@@ -64,4 +62,13 @@ class S3ContentStore(properties: NuanciProperties) : ContentStore {
 	companion object {
 		const val POINTER = "current.json"
 	}
+}
+
+// 버킷이 설정된 서버에서만 저장소를 만든다. 버킷 값은 서버가 뜰 때 읽는다.
+// 등록 조건(@Conditional)으로 걸면 Spring AOT가 빌드할 때 값으로 등록 여부를 굳혀서, 버킷 없이 빌드한 이미지는 실행할 때 버킷을 줘도 저장소가 생기지 않는다
+@Configuration
+class ContentStoreConfig {
+	@Bean
+	fun s3ContentStore(properties: NuanciProperties): ContentStore? =
+		if (properties.content.bucket.isEmpty()) null else S3ContentStore(properties)
 }
