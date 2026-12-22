@@ -86,8 +86,8 @@ select e.visitor_id, e."day", min(e.ts) first_ts, bool_or(e.on_first_day) is_new
   bool_or(e.type = 'next_clicked') clicked_next,
   bool_or(e.type = 'free_line_opened') opened_free,
   max(case when e.type = 'page_left' and e.choice_id ~ '^[0-9]+$' then e.choice_id::int end) left_after_sec,
-  -- 그날이 되살아난 탭에서 시작했나: tab_resumed가 있거나, 화면을 연 기록 없이 다른 기록만 있다(어제 열어 둔 탭)
-  (bool_or(e.type = 'tab_resumed') or not bool_or(e.type in ('home_viewed', 'scene_viewed'))) resumed
+  -- 그날이 되살아난 탭에서 시작했나: tab_resumed가 있거나, 화면을 연 기록 없이 다른 기록만 있다(어제 열어 둔 탭). 라이브 방을 만들거나 들어온 것도 화면을 연 기록이다
+  (bool_or(e.type = 'tab_resumed') or not bool_or(e.type in ('home_viewed', 'scene_viewed', 'live_room_created', 'live_joined'))) resumed
 from metrics.event e
 group by 1, 2
 -- 떠난·되살아난 기록만 있는 날은 방문으로 치지 않는다. 되살아난 탭에서 시작한 날은 빼지 않고 resumed로 표시만 한다.
