@@ -65,11 +65,16 @@ class MeController(private val accounts: AccountStore, private val rewards: Rewa
 		val defs = wear.map { RewardCatalog.find(it)?.takeIf { def -> def.kind == "wear" } ?: throw ResponseStatusException(HttpStatus.FORBIDDEN) }
 		if (defs.map { it.slot }.distinct().size != defs.size) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "one item per slot")
 		if (placed.any { RewardCatalog.find(it)?.kind != "room" }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
-		if (!(wear + placed).all { rewards.owns(account.id, it) }) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+		for (item in wear + placed) {
+			if (!rewards.owns(account.id, item)) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+		}
 		val badge = when (req.badge) {
 			null -> account.badge
 			0 -> null
-			else -> req.badge.takeIf { it in StreakStore.BADGES && it <= streaks.streak(account.id).best } ?: throw ResponseStatusException(HttpStatus.FORBIDDEN)
+			else -> {
+				if (!streaks.hasBadge(account.id, req.badge)) throw ResponseStatusException(HttpStatus.FORBIDDEN)
+				req.badge
+			}
 		}
 		val hairColor = when (req.hairColor) {
 			null -> account.hairColor
@@ -82,7 +87,8 @@ class MeController(private val accounts: AccountStore, private val rewards: Rewa
 	@PostMapping("/cleared")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun cleared(@CookieValue(SESSION_COOKIE, required = false) token: String?, @RequestBody req: ClearedRequest) {
-		accounts.addCleared(require(token).id, listOf(req.sceneId))
+		val account = require(token)
+		accounts.addCleared(account.id, listOf(req.sceneId))
 	}
 
 	@DeleteMapping
@@ -98,8 +104,13 @@ class MeController(private val accounts: AccountStore, private val rewards: Rewa
 
 	private fun require(token: String?) = accounts.account(token) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
 
-	private fun response(account: Account) =
-		MeResponse(account.name, account.email, account.picture, accounts.cleared(account.id), account.hero?.let { Avatar(it, account.wear, account.roomPlaced, account.badge, hairColor = account.hairColor ?: NATURAL_HAIR) })
+	private fun response(account: Account): MeResponse {
+		val cleared = accounts.cleared(account.id)
+		val avatar = account.hero?.let {
+			Avatar(it, account.wear, account.roomPlaced, account.badge, hairColor = account.hairColor ?: NATURAL_HAIR)
+		}
+		return MeResponse(account.name, account.email, account.picture, cleared, avatar)
+	}
 
 	companion object {
 		private val HEROES = setOf("boy", "girl")
