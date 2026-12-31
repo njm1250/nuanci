@@ -41,7 +41,9 @@ data class RewardsResponse(val items: List<ItemView>, val next: NextView?, val s
 @RestController
 @RequestMapping("/api/rewards")
 class RewardController(private val rewards: RewardStore, private val accounts: AccountStore, private val settings: ProgressionSettingsStore) {
-	private data class Owner(val id: UUID, val member: Boolean)
+	private data class Owner(val id: UUID, val member: Boolean) {
+		fun isSelfShare(sharer: UUID, visitorId: UUID?) = sharer == id || sharer == visitorId
+	}
 
 	// 지금 상태를 돌려준다. 예전 기기 기록(끝낸 장면)으로 받을 수 있었던 보상도 이때 채운다.
 	// 로그인한 상태면 이 기기에서 방문자로 얻은 보상을 먼저 계정으로 옮긴다
@@ -55,7 +57,8 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 			rewards.addVisitorCleared(owner.id, req.cleared)
 		}
 		val rules = settings.current().rules
-		rewards.evaluate(owner.id, rewards.cleared(owner.id, owner.member), "sync", rules)
+		val cleared = rewards.cleared(owner.id, owner.member)
+		rewards.evaluate(owner.id, cleared, "sync", rules)
 		return view(owner, rules = rules)
 	}
 
@@ -67,13 +70,14 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 		val cleared = rewards.cleared(owner.id, owner.member)
 		if (req.sceneId !in cleared) throw ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown scene")
 		val rules = settings.current().rules
-		val granted = rewards.evaluate(owner.id, cleared, "play", rules).map { it.rewardId }.toMutableList()
+		val granted = rewards.evaluate(owner.id, cleared, "play", rules).toMutableList()
 		val sharer = req.via?.let(rewards::shareOwner)
-		if (sharer != null && sharer != owner.id && sharer != req.visitorId) {
-			rewards.grantShare(owner.id, sharer, req.sceneId)?.let { granted += it.rewardId }
+		if (sharer != null && !owner.isSelfShare(sharer, req.visitorId)) {
+			val shareGrant = rewards.grantShare(owner.id, sharer, req.sceneId)
+			if (shareGrant != null) granted += shareGrant
 		}
 		rewards.ensureShareCode(owner.id)
-		return view(owner, granted, rules)
+		return view(owner, granted.map { it.rewardId }, rules)
 	}
 
 	@PutMapping("/{id}/color")
@@ -87,7 +91,8 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 	@PostMapping("/seen")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	fun seen(@CookieValue(SESSION_COOKIE, required = false) token: String?, @RequestBody req: RewardSeenRequest) {
-		rewards.markSeen(owner(token, req.visitorId).id, req.ids)
+		val owner = owner(token, req.visitorId)
+		rewards.markSeen(owner.id, req.ids)
 	}
 
 	private fun owner(token: String?, visitorId: UUID?): Owner {
@@ -109,7 +114,9 @@ class RewardController(private val rewards: RewardStore, private val accounts: A
 				if (grant != null) null else lock(rule, cleared),
 			)
 		}
-		return RewardsResponse(items, next(grants, count, rules), rewards.shareCode(owner.id), granted)
+		val next = next(grants, count, rules)
+		val shareCode = rewards.shareCode(owner.id)
+		return RewardsResponse(items, next, shareCode, granted)
 	}
 
 	private fun lock(rule: Rule, cleared: List<String>) = when (rule) {
