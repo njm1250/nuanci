@@ -7,8 +7,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
+// 이름 옆에 달 수 있는 뱃지. 가장 길게 이어졌던 날 수가 이만큼이면 얻는다
+private val BADGES = listOf(3, 7, 10, 30, 50, 100, 365)
+
 // current는 오늘 또는 어제까지 이어진 날 수, best는 가장 길게 이어졌던 날 수. today는 오늘 이미 했는지다
-data class Streak(val current: Int, val best: Int, val today: Boolean)
+data class Streak(val current: Int, val best: Int, val today: Boolean) {
+	val badges: List<Int> get() = BADGES.filter { it <= best }
+	val nextBadge: Int? get() = BADGES.firstOrNull { it > best }
+
+	fun newestBadgeSince(previous: Streak): Int? = badges.lastOrNull { it > previous.best }
+}
 
 // 연속으로 장면을 한 날을 센다. 하루의 기준은 한국 시간이다
 @Service
@@ -20,7 +28,16 @@ class StreakStore(private val jdbc: JdbcClient) {
 		jdbc.sql("insert into activity_day (owner_id, day) values (:owner, :day) on conflict do nothing")
 			.param("owner", owner).param("day", today()).update() > 0
 
-	fun streak(owner: UUID): Streak = compute(days(owner), today())
+	fun streak(owner: UUID): Streak {
+		val activeDays = days(owner)
+		return compute(activeDays, today())
+	}
+
+	fun hasBadge(owner: UUID, badge: Int): Boolean {
+		if (badge !in BADGES) return false
+		val record = streak(owner)
+		return badge in record.badges
+	}
 
 	// 오늘을 포함한 최근 7일에 장면을 했는지. 오래된 날부터 오늘 순서다
 	fun week(owner: UUID): List<Boolean> {
@@ -44,9 +61,6 @@ class StreakStore(private val jdbc: JdbcClient) {
 
 	companion object {
 		val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
-
-		// 이름 옆에 달 수 있는 뱃지. 가장 길게 이어졌던 날 수가 이만큼이면 얻는다
-		val BADGES = listOf(3, 7, 10, 30, 50, 100, 365)
 
 		// 오늘 했으면 오늘부터, 아직 안 했으면 어제부터 거꾸로 이어진 날을 센다. 어제도 안 했으면 끊긴 것이다
 		fun compute(days: Set<LocalDate>, today: LocalDate): Streak {

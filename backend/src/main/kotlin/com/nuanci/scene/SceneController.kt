@@ -14,7 +14,6 @@ data class SceneSummary(val id: String, val number: Int, val title: String, val 
 @RequestMapping("/api/scenes")
 class SceneController(
 	private val scenes: SceneRepository,
-	private val versions: SceneVersionRepository,
 	private val store: SceneStore,
 ) {
 	@GetMapping
@@ -25,6 +24,7 @@ class SceneController(
 	fun get(@PathVariable id: String): ObjectNode {
 		val scene = scenes.findById(id).orElse(null)?.takeIf { it.status == SceneStatus.PUBLISHED }
 			?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-		return store.read(versions.findById(SceneVersionId(id, scene.currentVersion)).orElseThrow())
+		val version = store.latest(scene)
+		return store.read(version)
 	}
 }

@@ -35,22 +35,25 @@ class StreakController(private val streaks: StreakStore, private val accounts: A
 		val account = accounts.account(token)
 		if (account != null) req.visitorId?.let { streaks.mergeVisitor(it, account.id) }
 		val owner = owner(account?.id, req.visitorId)
-		return view(streaks.streak(owner), streaks.week(owner))
+		val record = streaks.streak(owner)
+		val week = streaks.week(owner)
+		return view(record, week)
 	}
 
 	// 장면을 끝낼 때마다 부른다. 다시 한 장면도 그날 한 것으로 친다
 	@PostMapping("/play")
 	fun play(@CookieValue(SESSION_COOKIE, required = false) token: String?, @RequestBody req: StreakRequest): StreakResponse {
-		val owner = owner(accounts.account(token)?.id, req.visitorId)
+		val account = accounts.account(token)
+		val owner = owner(account?.id, req.visitorId)
 		val before = streaks.streak(owner)
 		val extended = streaks.record(owner)
 		val after = streaks.streak(owner)
-		val newBadge = StreakStore.BADGES.lastOrNull { it in (before.best + 1)..after.best }
-		return view(after, streaks.week(owner)).copy(extended = extended, newBadge = newBadge)
+		val week = streaks.week(owner)
+		return view(after, week).copy(extended = extended, newBadge = after.newestBadgeSince(before))
 	}
 
 	private fun owner(user: UUID?, visitor: UUID?) = user ?: visitor ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "visitor required")
 
 	private fun view(s: Streak, week: List<Boolean>) =
-		StreakResponse(s.current, s.best, s.today, week, StreakStore.BADGES.filter { it <= s.best }, StreakStore.BADGES.firstOrNull { it > s.best })
+		StreakResponse(s.current, s.best, s.today, week, s.badges, s.nextBadge)
 }
